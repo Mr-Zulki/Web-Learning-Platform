@@ -3,25 +3,26 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit false --pretty"
-  },
-  "dependencies": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "react-router-dom": "^6.26.2"
+    "dev": "npm run dev -w @codecraft/web",
+    "dev:api": "npm run dev -w @codecraft/api",
+    "build": "npm run build -w @codecraft/shared && npm run build -w @codecraft/web",
+    "build:web": "npm run build -w @codecraft/web",
+    "build:api": "npm run build -w @codecraft/api",
+    "build:shared": "npm run build -w @codecraft/shared",
+    "start:api": "npm run start -w @codecraft/api",
+    "preview": "npm run preview -w @codecraft/web",
+    "typecheck": "npm run typecheck --workspaces",
+    "test:api": "npm run test -w @codecraft/api",
+    "test:shared": "npm run test -w @codecraft/shared",
+    "test:visual": "playwright test"
   },
   "devDependencies": {
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.3",
-    "autoprefixer": "^10.4.20",
-    "postcss": "^8.4.47",
-    "tailwindcss": "^3.4.14",
-    "typescript": "^5.6.3",
-    "vite": "^5.4.10"
+    "@playwright/test": "^1.65.0",
+    "typescript": "^5.6.3"
   }
 }

@@ -1,3 +1,25 @@
+import type {
+  Plan,
+  User,
+  UserProfile,
+  UserProgress,
+  EditorFiles,
+  SyntaxCard,
+  TestResult,
+  LessonLevel
+} from "@codecraft/shared";
+
+export type {
+  Plan,
+  User,
+  UserProfile,
+  UserProgress,
+  EditorFiles,
+  SyntaxCard,
+  TestResult,
+  LessonLevel
+};
+
 export type TestContext = {
   doc: Document;
   html: string;
@@ -18,20 +40,14 @@ export type Assertion = {
   check: (ctx: TestContext) => boolean;
 };
 
-export type SyntaxCard = {
-  code: string;
-  kind: string;
-  description: string;
-};
-
 export type Challenge = {
   id: string;
   title: string;
   objective: string;
   bullets: string[];
   syntax: SyntaxCard[];
-  starter: { html: string; css: string };
-  solution: { html: string; css: string };
+  starter: EditorFiles;
+  solution: EditorFiles;
   assertions: Assertion[];
 };
 
@@ -42,37 +58,9 @@ export type LessonModule = {
   focus: string;
   title: string;
   summary: string;
-  level: "Beginner" | "Core" | "Intermediate";
+  level: LessonLevel;
   minutes: number;
   xp: number;
   tags: string[];
   challenges: Challenge[];
-};
-
-export type EditorFiles = { html: string; css: string };
-
-export type TestResult = { id: string; label: string; passed: boolean; error?: string };
-
-export type UserProgress = {
-  /** Best number of assertions passed for each challenge. */
-  solved: Record<string, number>;
-  /** ISO timestamp when a challenge was first fully passed. */
-  completed: Record<string, string>;
-  runs: number;
-  seconds: number;
-  /** ISO date (yyyy-mm-dd) -> test runs that day. */
-  activity: Record<string, number>;
-  streakBest: number;
-};
-
-export type Plan = "free" | "pro";
-
-export type User = {
-  id: string;
-  name: string;
-  email: string;
-  plan: Plan;
-  createdAt: string;
-  isGuest: boolean;
-  progress: UserProgress;
 };

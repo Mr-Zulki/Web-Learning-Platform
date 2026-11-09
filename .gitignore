@@ -4,6 +4,7 @@ dist/
 *.local
 .dev-server.log
 .autopilot/
+.autopilot-archive-*/
 .env
 .env.local
 docs/steps/*-backup.md
