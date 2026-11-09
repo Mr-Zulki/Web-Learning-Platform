@@ -3,9 +3,9 @@
 **Audit Date**: November 9, 2026  
 **Auditor**: Antigravity  
 **Git Branch**: `main`  
-**Git Baseline Commit SHA**: `e66aa799669e9bf0e31554a2acc0dd7018219582`  
-**Git Tag**: `codecraft-baseline-v1`  
-**Repository Working Tree Status**: Clean (Frozen)
+**Git Baseline Tag**: `codecraft-baseline-v1` (Target Commit: `a42846f0e8f4fe0ae038575d586619de6b0f47dd`)  
+**Current HEAD Commit SHA**: `f73c9024b7fd12ae5a8cf804a1dc2a21c85deb79`  
+**Repository Working Tree Status**: Clean (Frozen, Documentation Only)
 
 ---
 
@@ -367,10 +367,10 @@ The following variable names and raw dashboard headers were identified in `.env.
 ## 10. Git Baseline Status
 
 - **Current Branch**: `main`
-- **Current Commit SHA**: `e66aa799669e9bf0e31554a2acc0dd7018219582`
+- **Current HEAD Commit SHA**: `f73c9024b7fd12ae5a8cf804a1dc2a21c85deb79`
+- **Baseline Git Tag**: `codecraft-baseline-v1` (Target Commit: `a42846f0e8f4fe0ae038575d586619de6b0f47dd`)
 - **Working Tree**: Clean prior to Step 1.1 audit documentation.
-- **Baseline Git Tag Created**: `codecraft-baseline-v1`
-- **Application Code Status**: Untouched. Zero code changes made to application files.
+- **Application Code Status**: Untouched. Zero code changes made to application files (`src/` has 0 diff against baseline).
 
 ---
 
