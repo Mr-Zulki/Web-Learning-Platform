@@ -6,3 +6,4 @@ dist/
 .autopilot/
 .env
 .env.local
+docs/steps/*-backup.md
