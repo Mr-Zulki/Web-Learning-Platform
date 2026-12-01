@@ -1,8 +1,19 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+  useQueryClient
+} from "@tanstack/react-query";
+import type { User as SupabaseUser } from "@supabase/supabase-js";
+import type { MeResponse } from "@codecraft/shared";
 import { CURRICULUM } from "../content";
 import type { EditorFiles, Plan, User, UserProgress } from "./types";
 import { bestStreak, computeStreak, todayKey } from "./stats";
+import { supabase } from "./supabase";
+import { api, ApiRequestError } from "./api";
+import { enqueueSync, flushSyncQueue, listSyncOps, type SyncOp } from "./sync-queue";
 
 const DB_KEY = "codecraft.db.v1";
 const DRAFT_KEY = "codecraft.drafts.v1";
@@ -20,6 +31,8 @@ type AuthResult = { ok: boolean; error?: string };
 type StoreValue = {
   user: User | null;
   signedIn: boolean;
+  /** False only while the initial Supabase session lookup is in flight. */
+  authReady: boolean;
   signUp: (name: string, email: string, password: string) => Promise<AuthResult>;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signInAsGuest: () => void;
@@ -138,33 +151,304 @@ function loadDrafts(): Record<string, EditorFiles> {
   return {};
 }
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+function validateSignUp(name: string, email: string, password: string): AuthResult {
+  if (name.trim().length < 2) return { ok: false, error: "Please enter your full name." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim().toLowerCase())) {
+    return { ok: false, error: "Enter a valid email address." };
+  }
+  if (password.length < 8) return { ok: false, error: "Passwords need at least 8 characters." };
+  return { ok: true };
+}
+
+function mapAuthError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes("invalid login credentials")) return "That email or password is not correct.";
+  if (lower.includes("email not confirmed")) return "Confirm your email address before signing in.";
+  if (lower.includes("already registered") || lower.includes("already been registered")) {
+    return "An account with that email already exists.";
+  }
+  if (lower.includes("password")) return "Passwords need at least 8 characters.";
+  if (lower.includes("email")) return "Enter a valid email address.";
+  if (lower.includes("rate limit") || lower.includes("too many")) {
+    return "Too many attempts. Please wait a moment and try again.";
+  }
+  if (lower.includes("fetch") || lower.includes("network")) {
+    return "Could not reach the authentication service. Check your connection and try again.";
+  }
+  return "We could not complete that request. Please try again.";
+}
+
+function applyRun(
+  progress: UserProgress,
+  challengeId: string,
+  passed: number,
+  total: number,
+  activityDate: string
+): UserProgress {
+  const solved = {
+    ...progress.solved,
+    [challengeId]: Math.max(progress.solved[challengeId] ?? 0, passed)
+  };
+  const completed = { ...progress.completed };
+  if (passed >= total && !completed[challengeId]) completed[challengeId] = new Date().toISOString();
+  const activity = { ...progress.activity, [activityDate]: (progress.activity[activityDate] ?? 0) + 1 };
+  return {
+    ...progress,
+    solved,
+    completed,
+    activity,
+    runs: progress.runs + 1,
+    streakBest: Math.max(progress.streakBest, bestStreak(activity), computeStreak(activity))
+  };
+}
+
+/**
+ * Overlay unsent write-ahead operations on freshly loaded server data.
+ *
+ * This is what prevents a failed save from disappearing after a refresh: the
+ * UI renders the queued change immediately, then the queue is flushed and the
+ * idempotent operation reaches the API.
+ */
+function applyQueuedOps(snapshot: MeResponse, userId: string): MeResponse {
+  const ops = listSyncOps(userId);
+  if (ops.length === 0) return snapshot;
+
+  let next = snapshot;
+  for (const op of ops) {
+    switch (op.kind) {
+      case "run":
+        next = {
+          ...next,
+          user: {
+            ...next.user,
+            progress: applyRun(
+              next.user.progress,
+              op.input.challengeId,
+              op.input.passed,
+              op.input.total,
+              op.input.activityDate ?? todayKey()
+            )
+          }
+        };
+        break;
+      case "time":
+        next = {
+          ...next,
+          user: {
+            ...next.user,
+            progress: {
+              ...next.user.progress,
+              seconds: Math.max(next.user.progress.seconds, op.seconds)
+            }
+          }
+        };
+        break;
+      case "draft":
+        next = {
+          ...next,
+          drafts: { ...next.drafts, [op.challengeId]: op.files }
+        };
+        break;
+      case "draft-reset": {
+        const drafts = { ...next.drafts };
+        delete drafts[op.challengeId];
+        next = { ...next, drafts };
+        break;
+      }
+      case "plan":
+        next = { ...next, user: { ...next.user, plan: op.plan } };
+        break;
+    }
+  }
+
+  return next;
+}
+
+function StoreProviderInner({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [db, setDb] = useState<Database>(loadDatabase);
   const [drafts, setDrafts] = useState<Record<string, EditorFiles>>(loadDrafts);
+  const [sessionUser, setSessionUser] = useState<SupabaseUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
 
+  const activeUserId = sessionUser?.id ?? null;
+
+  // Legacy/demo mode keeps the original local account and demo experience.
+  // Authenticated (Supabase) users never read or write learning data here.
   useEffect(() => {
+    // Authenticated users never persist learning data locally; this key is
+    // only the legacy/demo experience and the visual-test fixture.
+    if (activeUserId) return;
     try {
       localStorage.setItem(DB_KEY, JSON.stringify(db));
     } catch {
       // Storage full or unavailable — keep the in-memory session working.
     }
-  }, [db]);
+  }, [db, activeUserId]);
 
   useEffect(() => {
+    if (activeUserId) return;
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
     } catch {
       // ignore
     }
-  }, [drafts]);
+  }, [drafts, activeUserId]);
 
-  const user = useMemo(() => {
+  useEffect(() => {
+    if (!supabase) {
+      setAuthReady(true);
+      return;
+    }
+
+    let active = true;
+    // Never leave the whole application blank forever if session recovery
+    // stalls on a slow network. A late result still updates the session.
+    const fallback = window.setTimeout(() => {
+      if (active) setAuthReady(true);
+    }, 8_000);
+
+    void supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        window.clearTimeout(fallback);
+        setSessionUser(data.session?.user ?? null);
+        setAuthReady(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        window.clearTimeout(fallback);
+        setAuthReady(true);
+      });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const nextUser = session?.user ?? null;
+      // Defer out of Supabase's auth lock before any React state update that
+      // can trigger another Supabase call (session read for the API token).
+      window.setTimeout(() => {
+        if (!active) return;
+        setSessionUser(nextUser);
+        setAuthReady(true);
+      }, 0);
+    });
+
+    return () => {
+      active = false;
+      window.clearTimeout(fallback);
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const meQuery = useQuery<MeResponse>({
+    queryKey: ["me", activeUserId],
+    queryFn: async () => {
+      const snapshot = await api.getMe();
+      return activeUserId ? applyQueuedOps(snapshot, activeUserId) : snapshot;
+    },
+    enabled: Boolean(activeUserId),
+    staleTime: Infinity,
+    gcTime: 30 * 60 * 1000,
+    retry: 2,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 4000)
+  });
+
+  const previousUserId = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousUserId.current;
+    if (previous && previous !== activeUserId) {
+      queryClient.removeQueries({ queryKey: ["me", previous] });
+    }
+    previousUserId.current = activeUserId;
+  }, [activeUserId, queryClient]);
+
+  // A token that cannot be refreshed is a real sign-out, not an API outage.
+  useEffect(() => {
+    if (!(meQuery.error instanceof ApiRequestError) || meQuery.error.status !== 401) return;
+    setSessionUser(null);
+    queryClient.removeQueries({ queryKey: ["me"] });
+    void supabase?.auth.signOut().catch(() => undefined);
+  }, [meQuery.error, queryClient]);
+
+  const updateRemoteData = useCallback(
+    (userId: string, updater: (data: MeResponse) => MeResponse) => {
+      queryClient.setQueryData<MeResponse>(["me", userId], (previous) =>
+        previous ? updater(previous) : previous
+      );
+    },
+    [queryClient]
+  );
+
+  const flushing = useRef(new Map<string, Promise<void>>());
+
+  const flush = useCallback(
+    (userId: string): Promise<void> => {
+      const running = flushing.current.get(userId);
+      if (running) return running;
+
+      const task = flushSyncQueue(userId, async (op: SyncOp) => {
+        switch (op.kind) {
+          case "run":
+            await api.recordRun(op.input);
+            return;
+          case "time":
+            await api.setTimeSpent(op.seconds);
+            return;
+          case "draft":
+            await api.saveDraft(op.challengeId, op.files);
+            return;
+          case "draft-reset":
+            await api.deleteDraft(op.challengeId);
+            return;
+          case "plan":
+            await api.updatePlan(op.plan);
+            return;
+        }
+      }).finally(() => {
+        flushing.current.delete(userId);
+      });
+
+      flushing.current.set(userId, task);
+      return task;
+    },
+    []
+  );
+
+  const localUser = useMemo(() => {
     if (!db.sessionId) return null;
     const record = db.users.find((candidate) => candidate.id === db.sessionId);
     if (!record) return null;
     const { passwordHash: _passwordHash, ...rest } = record;
     return rest;
   }, [db]);
+
+  const user = activeUserId ? meQuery.data?.user ?? null : localUser;
+  const remoteDrafts = meQuery.data?.drafts ?? {};
+
+  useEffect(() => {
+    if (!activeUserId || !meQuery.data) return;
+    void flush(activeUserId);
+  }, [activeUserId, meQuery.data, flush]);
+
+  useEffect(() => {
+    if (!activeUserId) return;
+    const retry = () => {
+      void flush(activeUserId);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") retry();
+    };
+
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = window.setInterval(retry, 30_000);
+
+    return () => {
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(timer);
+    };
+  }, [activeUserId, flush]);
 
   const updateCurrentUser = useCallback((updater: (record: UserRecord) => UserRecord) => {
     setDb((previous) => ({
@@ -173,52 +457,103 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const loadRemote = useCallback(
+    async (userId: string) => {
+      try {
+        const snapshot = await api.getMe();
+        queryClient.setQueryData<MeResponse>(["me", userId], applyQueuedOps(snapshot, userId));
+      } catch (error) {
+        // The session is valid but the API is unreachable. TanStack Query
+        // keeps retrying; the UI stays blank rather than showing fake data.
+        console.warn("CodeCraft could not load account data.", error);
+      }
+    },
+    [queryClient]
+  );
+
   const signUp = useCallback(
     async (name: string, email: string, password: string): Promise<AuthResult> => {
       const cleanName = name.trim();
       const cleanEmail = email.trim().toLowerCase();
-      if (cleanName.length < 2) return { ok: false, error: "Please enter your full name." };
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) return { ok: false, error: "Enter a valid email address." };
-      if (password.length < 8) return { ok: false, error: "Passwords need at least 8 characters." };
+      const validation = validateSignUp(cleanName, cleanEmail, password);
+      if (!validation.ok) return validation;
 
-      const record: UserRecord = {
-        id: randomId(),
-        name: cleanName,
+      if (!supabase) {
+        const record: UserRecord = {
+          id: randomId(),
+          name: cleanName,
+          email: cleanEmail,
+          plan: "free",
+          createdAt: new Date().toISOString(),
+          isGuest: false,
+          passwordHash: await digestPassword(password),
+          progress: emptyProgress(),
+        };
+
+        let outcome: AuthResult = { ok: true };
+        setDb((previous) => {
+          if (previous.users.some((candidate) => candidate.email === cleanEmail)) {
+            outcome = { ok: false, error: "An account with that email already exists." };
+            return previous;
+          }
+          return { users: [...previous.users, record], sessionId: record.id };
+        });
+        return outcome;
+      }
+
+      const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
-        plan: "free",
-        createdAt: new Date().toISOString(),
-        isGuest: false,
-        passwordHash: await digestPassword(password),
-        progress: emptyProgress(),
-      };
-
-      let outcome: AuthResult = { ok: true };
-      setDb((previous) => {
-        if (previous.users.some((candidate) => candidate.email === cleanEmail)) {
-          outcome = { ok: false, error: "An account with that email already exists." };
-          return previous;
-        }
-        return { users: [...previous.users, record], sessionId: record.id };
+        password,
+        options: { data: { name: cleanName } },
       });
-      return outcome;
+
+      if (error) return { ok: false, error: mapAuthError(error.message) };
+
+      if (!data.session) {
+        return {
+          ok: false,
+          error: "Check your email inbox to confirm your account, then sign in.",
+        };
+      }
+
+      await loadRemote(data.session.user.id);
+      setSessionUser(data.session.user);
+      return { ok: true };
     },
-    [],
+    [loadRemote]
   );
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<AuthResult> => {
       const cleanEmail = email.trim().toLowerCase();
-      const record = db.users.find((candidate) => candidate.email === cleanEmail);
-      if (!record) return { ok: false, error: "No account found for that email." };
-      const hash = await digestPassword(password);
-      if (hash !== record.passwordHash) return { ok: false, error: "That password does not match." };
-      setDb((previous) => ({ ...previous, sessionId: record.id }));
+      if (!cleanEmail) return { ok: false, error: "Enter your email address." };
+      if (!password) return { ok: false, error: "Enter your password." };
+
+      if (!supabase) {
+        const record = db.users.find((candidate) => candidate.email === cleanEmail);
+        if (!record) return { ok: false, error: "No account found for that email." };
+        const hash = await digestPassword(password);
+        if (hash !== record.passwordHash) return { ok: false, error: "That password does not match." };
+        setDb((previous) => ({ ...previous, sessionId: record.id }));
+        return { ok: true };
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
+
+      if (error) return { ok: false, error: mapAuthError(error.message) };
+
+      await loadRemote(data.user.id);
+      setSessionUser(data.user);
       return { ok: true };
     },
-    [db.users],
+    [db.users, loadRemote]
   );
 
   const signInAsGuest = useCallback(() => {
+    if (activeUserId) return;
     setDb((previous) => {
       const demo = previous.users.find((candidate) => candidate.email === "sarah@codecraft.dev") ?? createDemoUser();
       const users = previous.users.some((candidate) => candidate.id === demo.id)
@@ -226,86 +561,150 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         : [...previous.users, demo];
       return { users, sessionId: demo.id };
     });
-  }, []);
+  }, [activeUserId]);
 
   const signOut = useCallback(() => {
+    if (supabase && activeUserId) {
+      void supabase.auth.signOut().catch(() => undefined);
+    }
+    setSessionUser(null);
+    queryClient.removeQueries({ queryKey: ["me"] });
     setDb((previous) => ({ ...previous, sessionId: null }));
-  }, []);
+  }, [activeUserId, queryClient]);
 
   const setPlan = useCallback(
     (plan: Plan) => {
+      if (activeUserId) {
+        updateRemoteData(activeUserId, (data) => ({
+          ...data,
+          user: { ...data.user, plan }
+        }));
+        enqueueSync({ userId: activeUserId, kind: "plan", plan });
+        void flush(activeUserId);
+        return;
+      }
       updateCurrentUser((record) => ({ ...record, plan }));
     },
-    [updateCurrentUser],
+    [activeUserId, flush, updateCurrentUser, updateRemoteData]
   );
 
   const recordRun = useCallback(
     (challengeId: string, passed: number, total: number) => {
-      const dateKey = todayKey();
-      updateCurrentUser((record) => {
-        const progress = record.progress;
-        const solved = { ...progress.solved, [challengeId]: Math.max(progress.solved[challengeId] ?? 0, passed) };
-        const completed = { ...progress.completed };
-        if (passed >= total && !completed[challengeId]) completed[challengeId] = new Date().toISOString();
-        const activity = { ...progress.activity, [dateKey]: (progress.activity[dateKey] ?? 0) + 1 };
-        return {
-          ...record,
-          progress: {
-            ...progress,
-            solved,
-            completed,
-            activity,
-            runs: progress.runs + 1,
-            streakBest: Math.max(progress.streakBest, bestStreak(activity), computeStreak(activity)),
-          },
-        };
-      });
+      if (activeUserId) {
+        const activityDate = todayKey();
+        updateRemoteData(activeUserId, (data) => ({
+          ...data,
+          user: {
+            ...data.user,
+            progress: applyRun(data.user.progress, challengeId, passed, total, activityDate)
+          }
+        }));
+        enqueueSync({
+          userId: activeUserId,
+          kind: "run",
+          input: {
+            runId: randomId(),
+            challengeId,
+            passed,
+            total,
+            activityDate
+          }
+        });
+        void flush(activeUserId);
+        return;
+      }
+
+      updateCurrentUser((record) => ({
+        ...record,
+        progress: applyRun(record.progress, challengeId, passed, total, todayKey())
+      }));
     },
-    [updateCurrentUser],
+    [activeUserId, flush, updateCurrentUser, updateRemoteData]
   );
 
   const addSeconds = useCallback(
     (seconds: number) => {
       if (seconds <= 0) return;
+
+      if (activeUserId) {
+        const current = queryClient.getQueryData<MeResponse>(["me", activeUserId]);
+        const nextSeconds = (current?.user.progress.seconds ?? 0) + seconds;
+        updateRemoteData(activeUserId, (data) => ({
+          ...data,
+          user: {
+            ...data.user,
+            progress: { ...data.user.progress, seconds: data.user.progress.seconds + seconds }
+          }
+        }));
+        enqueueSync({ userId: activeUserId, kind: "time", seconds: nextSeconds });
+        void flush(activeUserId);
+        return;
+      }
+
       updateCurrentUser((record) => ({
         ...record,
         progress: { ...record.progress, seconds: record.progress.seconds + seconds },
       }));
     },
-    [updateCurrentUser],
+    [activeUserId, flush, queryClient, updateCurrentUser, updateRemoteData]
   );
 
   const draftKeyFor = useCallback(
-    (challengeId: string) => `${user?.id ?? "anon"}:${challengeId}`,
-    [user?.id],
+    (challengeId: string) => `${localUser?.id ?? "anon"}:${challengeId}`,
+    [localUser?.id]
   );
 
   const getDraft = useCallback(
-    (challengeId: string) => drafts[draftKeyFor(challengeId)] ?? null,
-    [drafts, draftKeyFor],
+    (challengeId: string) => {
+      if (activeUserId) return remoteDrafts[challengeId] ?? null;
+      return drafts[draftKeyFor(challengeId)] ?? null;
+    },
+    [activeUserId, drafts, draftKeyFor, remoteDrafts]
   );
 
   const saveDraft = useCallback(
     (challengeId: string, files: EditorFiles) => {
+      if (activeUserId) {
+        updateRemoteData(activeUserId, (data) => ({
+          ...data,
+          drafts: { ...data.drafts, [challengeId]: files }
+        }));
+        enqueueSync({ userId: activeUserId, kind: "draft", challengeId, files });
+        void flush(activeUserId);
+        return;
+      }
       setDrafts((previous) => ({ ...previous, [draftKeyFor(challengeId)]: files }));
     },
-    [draftKeyFor],
+    [activeUserId, draftKeyFor, flush, updateRemoteData]
   );
 
   const resetDraft = useCallback(
     (challengeId: string) => {
+      if (activeUserId) {
+        updateRemoteData(activeUserId, (data) => {
+          const next = { ...data.drafts };
+          delete next[challengeId];
+          return { ...data, drafts: next };
+        });
+        enqueueSync({ userId: activeUserId, kind: "draft-reset", challengeId });
+        void flush(activeUserId);
+        return;
+      }
       setDrafts((previous) => {
         const next = { ...previous };
         delete next[draftKeyFor(challengeId)];
         return next;
       });
     },
-    [draftKeyFor],
+    [activeUserId, draftKeyFor, flush, updateRemoteData]
   );
+
+  const remoteLoading = Boolean(activeUserId) && meQuery.isLoading;
 
   const value: StoreValue = {
     user,
-    signedIn: Boolean(user),
+    signedIn: activeUserId ? true : Boolean(localUser),
+    authReady,
     signUp,
     signIn,
     signInAsGuest,
@@ -318,7 +717,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     resetDraft,
   };
 
-  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+  return (
+    <StoreContext.Provider value={value}>
+      {authReady && !remoteLoading ? children : null}
+    </StoreContext.Provider>
+  );
+}
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: 2,
+            retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 4000),
+            refetchOnWindowFocus: true
+          }
+        }
+      })
+  );
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <StoreProviderInner>{children}</StoreProviderInner>
+    </QueryClientProvider>
+  );
 }
 
 export function useStore(): StoreValue {

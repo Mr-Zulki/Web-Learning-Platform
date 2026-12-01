@@ -18,11 +18,14 @@
     "preview": "npm run preview -w @codecraft/web",
     "typecheck": "npm run typecheck --workspaces",
     "test:api": "npm run test -w @codecraft/api",
+    "test:api:integration": "npm run test:integration -w @codecraft/api",
     "test:shared": "npm run test -w @codecraft/shared",
+    "test:e2e:sync": "playwright test -c playwright.sync.config.ts",
     "test:visual": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
+    "drizzle-orm": "^0.45.4",
     "typescript": "^5.6.3"
   }
 }

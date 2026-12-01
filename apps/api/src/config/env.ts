@@ -51,6 +51,10 @@ export interface EnvConfig {
   readonly DB_MAX_CONNECTIONS: number;
   readonly DB_IDLE_TIMEOUT_SECONDS: number;
   readonly DB_CONNECT_TIMEOUT_SECONDS: number;
+  readonly SUPABASE_URL?: string;
+  readonly SUPABASE_JWKS_URL?: string;
+  readonly SUPABASE_JWT_ISSUER?: string;
+  readonly SUPABASE_JWT_AUDIENCE: string;
 }
 
 export function parsePort(rawPort: string | undefined, defaultPort = 4000): number {
@@ -128,6 +132,29 @@ export function redactDatabaseUrl(rawUrl?: string): string {
   }
 }
 
+/**
+ * Parses and validates an absolute HTTP(S) URL, returning `undefined` when unset.
+ */
+export function parseHttpUrl(rawUrl: string | undefined, varName: string): string | undefined {
+  if (rawUrl === undefined || rawUrl.trim() === "") {
+    return undefined;
+  }
+
+  const trimmed = rawUrl.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`Invalid ${varName} configuration: expected an absolute URL.`);
+  }
+
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error(`Invalid ${varName} configuration: expected an http(s) URL.`);
+  }
+
+  return trimmed;
+}
+
 export function parseNodeEnv(rawEnv: string | undefined): NodeEnv {
   if (!rawEnv || rawEnv.trim() === "") {
     return "development";
@@ -193,6 +220,23 @@ export function loadEnv(envSource: NodeJS.ProcessEnv = process.env): EnvConfig {
     "DB_CONNECT_TIMEOUT_SECONDS"
   );
 
+  // The API needs the Supabase project URL to derive the JWKS endpoint and
+  // issuer. `NEXT_PUBLIC_SUPABASE_URL` is reused as a fallback so a single
+  // project URL serves both apps; it is a public URL, not a secret.
+  const supabaseUrl = parseHttpUrl(
+    envSource.SUPABASE_URL || envSource.NEXT_PUBLIC_SUPABASE_URL,
+    "SUPABASE_URL"
+  );
+  const supabaseJwksUrl = parseHttpUrl(envSource.SUPABASE_JWKS_URL, "SUPABASE_JWKS_URL");
+  const supabaseJwtIssuer = parseHttpUrl(
+    envSource.SUPABASE_JWT_ISSUER,
+    "SUPABASE_JWT_ISSUER"
+  );
+  const supabaseJwtAudience =
+    envSource.SUPABASE_JWT_AUDIENCE && envSource.SUPABASE_JWT_AUDIENCE.trim() !== ""
+      ? envSource.SUPABASE_JWT_AUDIENCE.trim()
+      : "authenticated";
+
   return Object.freeze({
     NODE_ENV: nodeEnv,
     HOST: host,
@@ -202,7 +246,11 @@ export function loadEnv(envSource: NodeJS.ProcessEnv = process.env): EnvConfig {
     DIRECT_DATABASE_URL: directDatabaseUrl,
     DB_MAX_CONNECTIONS: dbMaxConnections,
     DB_IDLE_TIMEOUT_SECONDS: dbIdleTimeoutSeconds,
-    DB_CONNECT_TIMEOUT_SECONDS: dbConnectTimeoutSeconds
+    DB_CONNECT_TIMEOUT_SECONDS: dbConnectTimeoutSeconds,
+    SUPABASE_URL: supabaseUrl,
+    SUPABASE_JWKS_URL: supabaseJwksUrl,
+    SUPABASE_JWT_ISSUER: supabaseJwtIssuer,
+    SUPABASE_JWT_AUDIENCE: supabaseJwtAudience
   });
 }
 

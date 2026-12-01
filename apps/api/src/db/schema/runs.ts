@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, timestamp, index, check } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, integer, timestamp, index, check, pgPolicy } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { profiles } from "./profiles.js";
 
@@ -30,8 +30,30 @@ export const runs = pgTable(
     check("runs_passed_lte_total_check", sql`${table.passed} <= ${table.total}`),
     check("runs_duration_ms_check", sql`${table.durationMs} IS NULL OR ${table.durationMs} >= 0`),
     check("runs_challenge_id_check", sql`length(${table.challengeId}) > 0`),
+    // RLS: authenticated users may only access their own run records.
+    pgPolicy("runs_select_own", {
+      for: "select",
+      to: "authenticated",
+      using: sql`auth.uid() = user_id`,
+    }),
+    pgPolicy("runs_insert_own", {
+      for: "insert",
+      to: "authenticated",
+      withCheck: sql`auth.uid() = user_id`,
+    }),
+    pgPolicy("runs_update_own", {
+      for: "update",
+      to: "authenticated",
+      using: sql`auth.uid() = user_id`,
+      withCheck: sql`auth.uid() = user_id`,
+    }),
+    pgPolicy("runs_delete_own", {
+      for: "delete",
+      to: "authenticated",
+      using: sql`auth.uid() = user_id`,
+    }),
   ]
-);
+).enableRLS();
 
 export type Run = typeof runs.$inferSelect;
 export type InsertRun = typeof runs.$inferInsert;

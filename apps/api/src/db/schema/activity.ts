@@ -1,4 +1,4 @@
-import { pgTable, uuid, date, integer, timestamp, uniqueIndex, check } from "drizzle-orm/pg-core";
+import { pgTable, uuid, date, integer, timestamp, uniqueIndex, check, pgPolicy } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { profiles } from "./profiles.js";
 
@@ -25,8 +25,30 @@ export const activity = pgTable(
   (table) => [
     uniqueIndex("activity_user_date_idx").on(table.userId, table.date),
     check("activity_count_check", sql`${table.count} >= 0`),
+    // RLS: authenticated users may only access their own activity rows.
+    pgPolicy("activity_select_own", {
+      for: "select",
+      to: "authenticated",
+      using: sql`auth.uid() = user_id`,
+    }),
+    pgPolicy("activity_insert_own", {
+      for: "insert",
+      to: "authenticated",
+      withCheck: sql`auth.uid() = user_id`,
+    }),
+    pgPolicy("activity_update_own", {
+      for: "update",
+      to: "authenticated",
+      using: sql`auth.uid() = user_id`,
+      withCheck: sql`auth.uid() = user_id`,
+    }),
+    pgPolicy("activity_delete_own", {
+      for: "delete",
+      to: "authenticated",
+      using: sql`auth.uid() = user_id`,
+    }),
   ]
-);
+).enableRLS();
 
 export type Activity = typeof activity.$inferSelect;
 export type InsertActivity = typeof activity.$inferInsert;

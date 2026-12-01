@@ -18,9 +18,13 @@ function ScrollToTop() {
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { signedIn } = useStore();
+  const { signedIn, authReady, user } = useStore();
   const location = useLocation();
+  if (!authReady) return null;
   if (!signedIn) return <Navigate to="/auth" replace state={{ from: location.pathname }} />;
+  // Wait for the authenticated profile before mounting a page that reads
+  // progress or drafts, so a refresh never renders starter data first.
+  if (!user) return null;
   return <>{children}</>;
 }
 

@@ -1,5 +1,8 @@
 import type { Challenge, LessonModule, UserProgress } from "./types";
 import { CURRICULUM } from "../content";
+import { bestStreak, computeStreak } from "@codecraft/shared";
+
+export { bestStreak, computeStreak };
 
 export function todayKey(date = new Date()): string {
   const y = date.getFullYear();
@@ -12,41 +15,6 @@ export function addDays(date: Date, days: number): Date {
   const copy = new Date(date);
   copy.setDate(copy.getDate() + days);
   return copy;
-}
-
-export function computeStreak(activity: Record<string, number>): number {
-  const today = new Date();
-  let cursor = new Date(today);
-  if (!activity[todayKey(today)]) {
-    cursor = addDays(today, -1);
-    if (!activity[todayKey(cursor)]) return 0;
-  }
-  let streak = 0;
-  while (activity[todayKey(cursor)]) {
-    streak += 1;
-    cursor = addDays(cursor, -1);
-  }
-  return streak;
-}
-
-export function bestStreak(activity: Record<string, number>): number {
-  const days = Object.keys(activity)
-    .filter((key) => activity[key] > 0)
-    .sort();
-  let best = 0;
-  let current = 0;
-  let previous: string | null = null;
-  for (const day of days) {
-    if (!previous) {
-      current = 1;
-    } else {
-      const expected = todayKey(addDays(new Date(`${previous}T00:00:00`), 1));
-      current = expected === day ? current + 1 : 1;
-    }
-    best = Math.max(best, current);
-    previous = day;
-  }
-  return best;
 }
 
 export function activitySeries(activity: Record<string, number>, days = 28) {

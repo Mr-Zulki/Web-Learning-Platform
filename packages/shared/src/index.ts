@@ -12,3 +12,4 @@ export * from "./draft.js";
 export * from "./activity.js";
 export * from "./curriculum.js";
 export * from "./api.js";
+export * from "./sync.js";

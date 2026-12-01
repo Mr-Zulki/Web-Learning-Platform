@@ -1,4 +1,4 @@
-import { pgSchema, pgTable, uuid, text, boolean, timestamp, uniqueIndex, check } from "drizzle-orm/pg-core";
+import { pgSchema, pgTable, uuid, text, boolean, timestamp, uniqueIndex, check, pgPolicy } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
 /**
@@ -35,8 +35,20 @@ export const profiles = pgTable(
   (table) => [
     uniqueIndex("profiles_email_idx").on(table.email),
     check("profiles_plan_check", sql`${table.plan} IN ('free', 'pro')`),
+    // RLS: authenticated users may read and update only their own profile.
+    pgPolicy("profiles_select_own", {
+      for: "select",
+      to: "authenticated",
+      using: sql`auth.uid() = id`,
+    }),
+    pgPolicy("profiles_update_own", {
+      for: "update",
+      to: "authenticated",
+      using: sql`auth.uid() = id`,
+      withCheck: sql`auth.uid() = id`,
+    }),
   ]
-);
+).enableRLS();
 
 export type Profile = typeof profiles.$inferSelect;
 export type InsertProfile = typeof profiles.$inferInsert;

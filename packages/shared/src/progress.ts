@@ -4,6 +4,8 @@
  * Source of truth for learner progress state, challenge completion, and run statistics.
  */
 
+import { formatDateKey } from "./constants.js";
+
 /**
  * Aggregated user progress representation.
  * Exactly matches existing frontend UserProgress contract.
@@ -68,4 +70,58 @@ export interface ProgressUpdateRequest {
  */
 export interface TimeSpentUpdateRequest {
   seconds: number;
+}
+
+function addDays(date: Date, days: number): Date {
+  const copy = new Date(date);
+  copy.setDate(copy.getDate() + days);
+  return copy;
+}
+
+/**
+ * Current consecutive practice-day streak, counting back from today.
+ *
+ * A missing run today does not break the streak as long as yesterday has
+ * activity; this mirrors the existing dashboard behaviour.
+ */
+export function computeStreak(
+  activity: Record<string, number>,
+  reference: Date = new Date()
+): number {
+  let cursor = new Date(reference);
+  if (!activity[formatDateKey(reference)]) {
+    cursor = addDays(reference, -1);
+    if (!activity[formatDateKey(cursor)]) return 0;
+  }
+
+  let streak = 0;
+  while (activity[formatDateKey(cursor)]) {
+    streak += 1;
+    cursor = addDays(cursor, -1);
+  }
+  return streak;
+}
+
+/** Longest consecutive run of active days in the whole activity map. */
+export function bestStreak(activity: Record<string, number>): number {
+  const days = Object.keys(activity)
+    .filter((key) => activity[key] > 0)
+    .sort();
+
+  let best = 0;
+  let current = 0;
+  let previous: string | null = null;
+
+  for (const day of days) {
+    if (!previous) {
+      current = 1;
+    } else {
+      const expected = formatDateKey(addDays(new Date(`${previous}T00:00:00`), 1));
+      current = expected === day ? current + 1 : 1;
+    }
+    best = Math.max(best, current);
+    previous = day;
+  }
+
+  return best;
 }

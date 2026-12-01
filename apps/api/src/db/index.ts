@@ -16,3 +16,12 @@ export {
   verifyDatabaseConnectivity,
   type VerifyResult
 } from "./verify.js";
+
+export {
+  categorizeDatabaseError,
+  createDatabaseHealthChecker,
+  type DatabaseErrorCategory,
+  type DatabaseHealthChecker,
+  type DatabaseHealthOptions,
+  type DatabaseHealthResult
+} from "./health.js";
