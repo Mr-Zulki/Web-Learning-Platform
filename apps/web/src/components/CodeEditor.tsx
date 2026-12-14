@@ -4,7 +4,19 @@ import { highlight } from "../lib/highlight";
 import type { EditorFiles } from "../lib/types";
 import { Icon, Kbd } from "./ui";
 
-type Tab = "html" | "css";
+type Tab = "html" | "css" | "js";
+
+const TAB_LANGUAGE: Record<Tab, string> = {
+  html: "HTML5",
+  css: "CSS3",
+  js: "JavaScript (ES2022)",
+};
+
+const TAB_LABEL: Record<Tab, string> = {
+  html: "HTML editor",
+  css: "CSS editor",
+  js: "JavaScript editor",
+};
 
 export function CodeEditor({
   files,
@@ -17,16 +29,17 @@ export function CodeEditor({
   onRun: () => void;
   running: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>("css");
+  const [tab, setTab] = useState<Tab>(() => (files.js !== undefined ? "js" : "css"));
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [scrollTop, setScrollTop] = useState(0);
   const [copied, setCopied] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const preRef = useRef<HTMLPreElement | null>(null);
 
-  const code = files[tab];
+  const activeTab: Tab = tab === "js" && files.js === undefined ? "css" : tab;
+  const code = files[activeTab] ?? "";
   const lines = useMemo(() => code.split("\n"), [code]);
-  const highlighted = useMemo(() => highlight(code, tab), [code, tab]);
+  const highlighted = useMemo(() => highlight(code, activeTab), [code, activeTab]);
 
   const updateCursor = () => {
     const el = textareaRef.current;
@@ -59,7 +72,7 @@ export function CodeEditor({
       const start = el.selectionStart;
       const end = el.selectionEnd;
       const next = `${code.slice(0, start)}  ${code.slice(end)}`;
-      onChange({ ...files, [tab]: next });
+      onChange({ ...files, [activeTab]: next });
       requestAnimationFrame(() => {
         el.selectionStart = start + 2;
         el.selectionEnd = start + 2;
@@ -81,13 +94,13 @@ export function CodeEditor({
     <button
       type="button"
       onClick={() => setTab(id)}
-      className={`flex items-center gap-1 rounded px-3 py-1 font-label-code-sm text-body-sm transition-colors ${
-        tab === id ? "bg-editor-surface text-white shadow-sm" : "text-[#8F9DBA] hover:text-white"
+      className={`flex items-center gap-1 rounded px-3 py-1 font-label-code-sm text-body-sm transition-all duration-150 active:scale-[0.97] ${
+        activeTab === id ? "bg-editor-surface text-white shadow-sm" : "text-[#8F9DBA] hover:bg-white/5 hover:text-white"
       }`}
     >
       <Icon name={icon} className={`text-[14px] ${iconClass}`} />
       {label}
-      {tab === id && <span className="ml-1 h-1.5 w-1.5 rounded-full bg-sky-400" />}
+      {activeTab === id && <span className="ml-1 h-1.5 w-1.5 rounded-full bg-sky-400" />}
     </button>
   );
 
@@ -103,16 +116,17 @@ export function CodeEditor({
           <div className="flex items-center gap-1">
             {tabButton("html", "index.html", "html", "text-orange-400")}
             {tabButton("css", "styles.css", "css", "text-sky-400")}
+            {files.js !== undefined && tabButton("js", "script.js", "code", "text-amber-300")}
           </div>
         </div>
         <div className="flex items-center gap-1 text-[#8F9DBA]">
           <button
             type="button"
             onClick={copy}
-            className="rounded p-1 transition-colors hover:text-white"
+            className="rounded p-1 transition-all duration-150 hover:bg-white/10 hover:text-white active:scale-95"
             title="Copy contents"
           >
-            <Icon name={copied ? "check" : "content_copy"} className="text-[16px]" />
+            <Icon name={copied ? "check" : "content_copy"} className={`text-[16px] ${copied ? "text-emerald-400" : ""}`} />
           </button>
         </div>
       </div>
@@ -137,7 +151,7 @@ export function CodeEditor({
           <textarea
             ref={textareaRef}
             value={code}
-            onChange={(event) => onChange({ ...files, [tab]: event.target.value })}
+            onChange={(event) => onChange({ ...files, [activeTab]: event.target.value })}
             onKeyDown={handleKeyDown}
             onKeyUp={updateCursor}
             onClick={updateCursor}
@@ -146,7 +160,7 @@ export function CodeEditor({
             autoCapitalize="off"
             autoCorrect="off"
             wrap="off"
-            aria-label={tab === "html" ? "HTML editor" : "CSS editor"}
+            aria-label={TAB_LABEL[activeTab]}
             className="code-textarea absolute inset-0 h-full w-full resize-none overflow-auto whitespace-pre bg-transparent py-4 pr-space-md font-label-code-sm text-[13px] leading-7 text-transparent caret-sky-300 outline-none"
           />
         </div>
@@ -162,7 +176,7 @@ export function CodeEditor({
           <span className="hidden sm:inline">UTF-8</span>
         </div>
         <div className="flex items-center gap-space-sm">
-          <span>{tab === "html" ? "HTML5" : "CSS3"}</span>
+          <span>{TAB_LANGUAGE[activeTab]}</span>
           <span className="text-[#64748B]">
             Ln {cursor.line}, Col {cursor.column}
           </span>
@@ -177,7 +191,7 @@ export function CodeEditor({
           type="button"
           onClick={onRun}
           disabled={running}
-          className="run-cta flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-jakarta text-body-sm font-semibold text-white transition-all disabled:cursor-wait disabled:opacity-80"
+          className="run-cta flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-jakarta text-body-sm font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80"
         >
           <Icon name={running ? "hourglass_top" : "play_arrow"} className="text-[16px]" />
           {running ? "Running" : "Run Tests"}

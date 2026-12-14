@@ -1,21 +1,7 @@
-import { hasAtRule, sameColor, styled, test } from "../lib/test-utils";
-import type { LessonModule } from "../lib/types";
+import { test } from "../lib/test-utils";
+import type { Challenge } from "../lib/types";
 
-const near = (a: number, b: number, tolerance = 1) => Math.abs(a - b) <= tolerance;
-
-export const module4: LessonModule = {
-  id: "css-selectors",
-  label: "Module 04",
-  order: 4,
-  focus: "CASCADE & SPECIFICITY",
-  title: "CSS Selectors & Cascade",
-  summary:
-    "Take control of page presentation. Master element, class, ID selectors, grouping, combinators, and specificity rules with live debugging.",
-  level: "Intermediate",
-  minutes: 18,
-  xp: 250,
-  tags: [".class-name", "#element-id", ":nth-child()"],
-  challenges: [
+export const selectorsChallenges: Challenge[] = [
     {
       id: "m4c1",
       title: "Element Selectors",
@@ -57,8 +43,8 @@ p {
       },
       assertions: [
         test("margin", "body margin is reset to 0", (ctx) => ctx.px("body", "margin-top") === 0),
-        test("h1-color", "h1 uses the brand color", (ctx) => sameColor(ctx.style("h1", "color"), "#233A87")),
-        test("line-height", "p line-height is 1.6", (ctx) => near(ctx.px("p", "line-height"), 25.6, 1.5)),
+        test("h1-color", "h1 uses the brand color", (ctx) => ctx.sameColor(ctx.style("h1", "color"), "#233A87")),
+        test("line-height", "p line-height is 1.6", (ctx) => ctx.near(ctx.px("p", "line-height"), 25.6, 1.5)),
         test("h1-size", "h1 is set to 32px", (ctx) => ctx.px("h1", "font-size") === 32),
       ],
     },
@@ -146,15 +132,17 @@ body {
 }`,
       },
       assertions: [
-        test("bg", "Card background is #EDE8F5", styled(".card-highlight", "background-color", (v) => sameColor(v, "#EDE8F5"))),
+        test("bg", "Card background is #EDE8F5", (ctx) =>
+          ctx.count(".card-highlight") > 0 && ctx.sameColor(ctx.style(".card-highlight", "background-color"), "#EDE8F5"),
+        ),
         test("border", "Border is 2px solid #3D52A0", (ctx) =>
           ctx.px(".card-highlight", "border-top-width") === 2 &&
           ctx.style(".card-highlight", "border-top-style") === "solid" &&
-          sameColor(ctx.style(".card-highlight", "border-top-color"), "#3D52A0"),
+          ctx.sameColor(ctx.style(".card-highlight", "border-top-color"), "#3D52A0"),
         ),
         test("heading", "h2 is 700 weight and brand colored", (ctx) =>
           Number(ctx.style(".card-highlight h2", "font-weight")) >= 700 &&
-          sameColor(ctx.style(".card-highlight h2", "color"), "#233A87"),
+          ctx.sameColor(ctx.style(".card-highlight h2", "color"), "#233A87"),
         ),
         test("spacing", "Padding 24px and radius 16px", (ctx) =>
           ctx.px(".card-highlight", "padding-top") === 24 && ctx.px(".card-highlight", "border-top-left-radius") === 16,
@@ -226,10 +214,14 @@ body {
       },
       assertions: [
         test("target", "One active and one idle card exist", (ctx) => ctx.count(".card.is-active") === 1 && ctx.count(".card:not(.is-active)") >= 1),
-        test("active-bg", "Active card background is #EDE8F5", styled(".card.is-active", "background-color", (v) => sameColor(v, "#EDE8F5"))),
-        test("idle-bg", "Idle card stays white", styled(".card:not(.is-active)", "background-color", (v) => sameColor(v, "#FFFFFF"))),
+        test("active-bg", "Active card background is #EDE8F5", (ctx) =>
+          ctx.count(".card.is-active") > 0 && ctx.sameColor(ctx.style(".card.is-active", "background-color"), "#EDE8F5"),
+        ),
+        test("idle-bg", "Idle card stays white", (ctx) =>
+          ctx.count(".card:not(.is-active)") > 0 && ctx.sameColor(ctx.style(".card:not(.is-active)", "background-color"), "#FFFFFF"),
+        ),
         test("active-border", "Active border is 2px solid #3D52A0", (ctx) =>
-          ctx.px(".card.is-active", "border-top-width") === 2 && sameColor(ctx.style(".card.is-active", "border-top-color"), "#3D52A0"),
+          ctx.px(".card.is-active", "border-top-width") === 2 && ctx.sameColor(ctx.style(".card.is-active", "border-top-color"), "#3D52A0"),
         ),
       ],
     },
@@ -277,7 +269,9 @@ body {
       },
       assertions: [
         test("rule", "A #hero-title rule is declared", (ctx) => ctx.hasRule("#hero-title", "color")),
-        test("color", "Computed color resolves to #0E3A8B", styled("#hero-title", "color", (v) => sameColor(v, "#0E3A8B"))),
+        test("color", "Computed color resolves to #0E3A8B", (ctx) =>
+          ctx.count("#hero-title") > 0 && ctx.sameColor(ctx.style("#hero-title", "color"), "#0E3A8B"),
+        ),
         test("size", "Computed size resolves to 40px", (ctx) => ctx.px("#hero-title", "font-size") === 40),
       ],
     },
@@ -343,25 +337,12 @@ body {
       assertions: [
         test("hover", "Hover state sets a background", (ctx) => ctx.hasRule(".pill:hover", "background-color")),
         test("focus", "Focus-visible declares an outline", (ctx) => ctx.hasRule(":focus-visible", "outline")),
-        test("media", "A media query adapts the layout", (ctx) => hasAtRule(ctx.doc, "media")),
+        test("media", "A media query adapts the layout", (ctx) => ctx.hasAtRule("media")),
       ],
     },
-  ],
-};
+];
 
-export const module5: LessonModule = {
-  id: "box-model",
-  label: "Module 05",
-  order: 5,
-  focus: "BOX MODEL & FLOW",
-  title: "The CSS Box Model & Layout Flow",
-  summary:
-    "Understand margin collapse, border radius, padding, box-sizing, and how elements calculate their rendering dimensions.",
-  level: "Intermediate",
-  minutes: 20,
-  xp: 250,
-  tags: ["margin", "padding", "border-box"],
-  challenges: [
+export const boxModelChallenges: Challenge[] = [
     {
       id: "m5c1",
       title: "The Box Model",
@@ -401,14 +382,16 @@ export const module5: LessonModule = {
 }`,
       },
       assertions: [
-        test("sizing", "box-sizing is border-box", styled(".box", "box-sizing", (v) => v === "border-box")),
+        test("sizing", "box-sizing is border-box", (ctx) =>
+          ctx.count(".box") > 0 && ctx.style(".box", "box-sizing") === "border-box",
+        ),
         test("width", "Rendered width is 240px", (ctx) => {
           const box = ctx.query(".box");
-          return !!box && near(box.getBoundingClientRect().width, 240, 1);
+          return !!box && ctx.near(box.getBoundingClientRect().width, 240, 1);
         }),
         test("padding", "Padding is 20px", (ctx) => ctx.px(".box", "padding-top") === 20),
         test("border", "Border is 4px solid cobalt", (ctx) =>
-          ctx.px(".box", "border-top-width") === 4 && sameColor(ctx.style(".box", "border-top-color"), "#3D52A0"),
+          ctx.px(".box", "border-top-width") === 4 && ctx.sameColor(ctx.style(".box", "border-top-color"), "#3D52A0"),
         ),
       ],
     },
@@ -470,7 +453,7 @@ export const module5: LessonModule = {
         test("margins", "Left and right margins are equal and positive", (ctx) => {
           const left = ctx.px(".container", "margin-left");
           const right = ctx.px(".container", "margin-right");
-          return left > 0 && near(left, right, 1);
+          return left > 0 && ctx.near(left, right, 1);
         }),
         test("centered", "Container is horizontally centered", (ctx) => {
           const el = ctx.query(".container");
@@ -481,7 +464,7 @@ export const module5: LessonModule = {
           const left = rect.left - parentRect.left;
           const right = parentRect.right - rect.right;
           // Equal free space on both sides, and narrower than its parent.
-          return near(left, right, 2) && rect.width < parentRect.width - 40;
+          return ctx.near(left, right, 2) && rect.width < parentRect.width - 40;
         }),
         test("padding", "Container padding is 24px", (ctx) => ctx.px(".container", "padding-top") === 24),
       ],
@@ -570,9 +553,15 @@ export const module5: LessonModule = {
 }`,
       },
       assertions: [
-        test("display", "Toolbar is a flex container", styled(".toolbar", "display", (v) => v === "flex")),
-        test("justify", "Items are pushed to the edges", styled(".toolbar", "justify-content", (v) => v === "space-between")),
-        test("align", "Items are vertically centered", styled(".toolbar", "align-items", (v) => v === "center")),
+        test("display", "Toolbar is a flex container", (ctx) =>
+          ctx.count(".toolbar") > 0 && ctx.style(".toolbar", "display") === "flex",
+        ),
+        test("justify", "Items are pushed to the edges", (ctx) =>
+          ctx.count(".toolbar") > 0 && ctx.style(".toolbar", "justify-content") === "space-between",
+        ),
+        test("align", "Items are vertically centered", (ctx) =>
+          ctx.count(".toolbar") > 0 && ctx.style(".toolbar", "align-items") === "center",
+        ),
         test("gap", "Gap and padding match the spec", (ctx) => ctx.px(".toolbar", "gap") === 16 && ctx.px(".toolbar", "padding-top") === 12),
       ],
     },
@@ -637,14 +626,15 @@ export const module5: LessonModule = {
 }`,
       },
       assertions: [
-        test("display", "Grid is a grid container", styled(".grid", "display", (v) => v === "grid")),
+        test("display", "Grid is a grid container", (ctx) =>
+          ctx.count(".grid") > 0 && ctx.style(".grid", "display") === "grid",
+        ),
         test("columns", "Three equal columns are declared", (ctx) => {
           const cols = ctx.style(".grid", "grid-template-columns").trim().split(/\s+/);
           return cols.length === 3;
         }),
         test("gap", "Gap is 16px", (ctx) => ctx.px(".grid", "gap") === 16),
-        test("responsive", "A media query collapses the grid", (ctx) => hasAtRule(ctx.doc, "media") && /max-width/.test(ctx.css)),
+        test("responsive", "A media query collapses the grid", (ctx) => ctx.hasAtRule("media") && /max-width/.test(ctx.css)),
       ],
     },
-  ],
-};
+];

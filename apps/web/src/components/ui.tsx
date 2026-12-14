@@ -68,7 +68,7 @@ export function ProgressBar({
   return (
     <div className={`${height} w-full overflow-hidden rounded-full bg-surface-container-high ${className}`}>
       <div
-        className={`h-full rounded-full ${fill} transition-[width] duration-700 ease-out`}
+        className={`cc-bar-grow h-full rounded-full ${fill}`}
         style={{ width: `${clamped}%` }}
       />
     </div>
@@ -105,8 +105,10 @@ export function Logo({ size = "md" }: { size?: "sm" | "md" }) {
   const box = size === "sm" ? "h-7 w-7 rounded-md" : "h-8 w-8 rounded-lg";
   const glyph = size === "sm" ? "text-[16px]" : "text-[20px]";
   return (
-    <Link to="/" className="flex items-center gap-space-sm" aria-label="CodeCraft home">
-      <span className={`${box} flex items-center justify-center bg-primary text-white shadow-sm`}>
+    <Link to="/" className="group flex items-center gap-space-sm" aria-label="CodeCraft home">
+      <span
+        className={`${box} flex items-center justify-center bg-primary text-white shadow-sm transition-transform duration-200 group-hover:scale-105`}
+      >
         <Icon name="terminal" className={glyph} />
       </span>
       <span className="font-jakarta text-title-md font-bold tracking-tight text-primary">CodeCraft</span>

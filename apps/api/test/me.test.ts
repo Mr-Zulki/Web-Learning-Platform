@@ -1,4 +1,4 @@
-import { beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   bestStreak,
@@ -13,7 +13,8 @@ import {
 import { buildApp } from "../src/app.js";
 import { AuthError, type AuthService, type AuthenticatedUser } from "../src/auth/index.js";
 import { loadEnv } from "../src/config/env.js";
-import type { LearningRepository, LearningSnapshot } from "../src/learning/index.js";
+import { closeDb, initDb } from "../src/db/index.js";
+import { createLearningRepository, type LearningRepository, type LearningSnapshot } from "../src/learning/index.js";
 
 const ALICE_ID = "11111111-1111-4111-8111-111111111111";
 const BOB_ID = "22222222-2222-4222-8222-222222222222";
@@ -392,6 +393,76 @@ describe("Authenticated learning-data API", () => {
         payload: { files: { html: "", css: "" } }
       });
       assert.equal(params.statusCode, 400);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe("Learning API resilience on uninitialized or unreachable database", () => {
+  afterEach(async () => {
+    await closeDb();
+  });
+
+  it("returns a controlled 503 database_unavailable error when DATABASE_URL is missing", async () => {
+    await closeDb();
+
+    const app = buildApp({
+      logger: false,
+      config: loadEnv({ NODE_ENV: "test" }),
+      auth: TEST_AUTH,
+      learning: createLearningRepository({
+        getDb: () => initDb({ databaseUrl: "" }).db
+      })
+    });
+
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/me",
+        headers: headers("alice")
+      });
+      assert.equal(response.statusCode, 503);
+      const body = response.json();
+      assert.equal(body.code, "database_unavailable");
+      assert.equal(body.error, "Service Unavailable");
+      assert.equal(body.message, "Database is unavailable.");
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("returns a controlled 503 database_unavailable when PostgreSQL is unreachable without leaking internals", async () => {
+    await closeDb();
+    initDb({
+      databaseUrl: "postgresql://secret_user:secret_pass@127.0.0.1:59993/postgres",
+      max: 1,
+      connectTimeoutSeconds: 1
+    });
+
+    const app = buildApp({
+      logger: false,
+      config: loadEnv({ NODE_ENV: "test" }),
+      auth: TEST_AUTH,
+      learning: createLearningRepository()
+    });
+
+    try {
+      const response = await app.inject({
+        method: "GET",
+        url: "/me",
+        headers: headers("alice")
+      });
+
+      assert.equal(response.statusCode, 503);
+      const body = response.json();
+      assert.equal(body.statusCode, 503);
+      assert.equal(body.error, "Service Unavailable");
+      assert.equal(body.code, "database_unavailable");
+      assert.equal(body.message, "Database is unavailable.");
+      assert.ok(!response.payload.includes("secret_user"));
+      assert.ok(!response.payload.includes("secret_pass"));
+      assert.ok(!response.payload.includes("59993"));
     } finally {
       await app.close();
     }

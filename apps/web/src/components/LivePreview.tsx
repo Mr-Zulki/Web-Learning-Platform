@@ -14,25 +14,30 @@ const VIEWPORT_WIDTH: Record<Viewport, number | null> = {
 export function LivePreview({
   html,
   css,
+  js,
   viewport,
   onViewportChange,
   className = "",
 }: {
   html: string;
   css: string;
+  js?: string;
   viewport: Viewport;
   onViewportChange: (viewport: Viewport) => void;
   className?: string;
 }) {
   const [reloadKey, setReloadKey] = useState(0);
-  const [debounced, setDebounced] = useState({ html, css });
+  const [debounced, setDebounced] = useState({ html, css, js });
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced({ html, css }), 320);
+    const timer = window.setTimeout(() => setDebounced({ html, css, js }), 320);
     return () => window.clearTimeout(timer);
-  }, [html, css]);
+  }, [html, css, js]);
 
-  const documentSource = useMemo(() => buildDocument(debounced.html, debounced.css), [debounced]);
+  const documentSource = useMemo(
+    () => buildDocument(debounced.html, debounced.css, debounced.js),
+    [debounced],
+  );
   const width = VIEWPORT_WIDTH[viewport];
 
   return (
@@ -41,7 +46,7 @@ export function LivePreview({
         <button
           type="button"
           onClick={() => setReloadKey((key) => key + 1)}
-          className="rounded p-1 text-on-surface-variant transition-colors hover:bg-surface-variant"
+          className="rounded p-1 text-on-surface-variant transition-all duration-150 hover:bg-surface-variant active:scale-95"
           title="Reload preview"
         >
           <Icon name="refresh" className="text-[16px]" />
@@ -65,7 +70,7 @@ export function LivePreview({
               title={`${item.label} view`}
               aria-label={`${item.label} view`}
               aria-pressed={viewport === item.id}
-              className={`rounded p-1 transition-colors ${
+              className={`rounded p-1 transition-all duration-150 active:scale-95 ${
                 viewport === item.id
                   ? "bg-surface-container-lowest text-primary shadow-sm"
                   : "text-outline hover:text-on-surface"
@@ -82,7 +87,7 @@ export function LivePreview({
           key={reloadKey}
           title="Live preview"
           srcDoc={documentSource}
-          sandbox="allow-scripts allow-same-origin"
+          sandbox="allow-scripts"
           className="h-full min-h-[220px] rounded-lg bg-white shadow-md transition-[width] duration-300"
           style={{ width: width ? `${width}px` : "100%", maxWidth: "100%" }}
         />
@@ -93,7 +98,7 @@ export function LivePreview({
           <Icon name="tune" className="text-[13px]" />
           Viewport: {width ?? "fluid"}px · {viewport}
         </span>
-        <span>HTML5 · CSS3</span>
+        <span>{js !== undefined ? "HTML5 · CSS3 · JS" : "HTML5 · CSS3"}</span>
       </div>
     </section>
   );
@@ -146,7 +151,7 @@ export function TestConsole({
           results.map((result) => (
             <div
               key={result.id}
-              className="flex items-center justify-between rounded bg-surface-container-lowest px-space-sm py-1.5 font-label-code-sm text-[12px]"
+              className="flex items-center justify-between rounded bg-surface-container-lowest px-space-sm py-1.5 font-label-code-sm text-[12px] transition-colors duration-150"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span

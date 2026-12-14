@@ -6,12 +6,18 @@ import {
   useQuery,
   useQueryClient
 } from "@tanstack/react-query";
-import type { User as SupabaseUser } from "@supabase/supabase-js";
+import type { EmailOtpType, User as SupabaseUser } from "@supabase/supabase-js";
 import type { MeResponse } from "@codecraft/shared";
 import { CURRICULUM } from "../content";
 import type { EditorFiles, Plan, User, UserProgress } from "./types";
 import { bestStreak, computeStreak, todayKey } from "./stats";
-import { supabase } from "./supabase";
+import {
+  clearAuthParamsFromUrl,
+  clearInitialAuthCallback,
+  peekInitialAuthCallback,
+  supabase,
+  type AuthCallbackInfo
+} from "./supabase";
 import { api, ApiRequestError } from "./api";
 import { enqueueSync, flushSyncQueue, listSyncOps, type SyncOp } from "./sync-queue";
 
@@ -26,13 +32,30 @@ type Database = {
   sessionId: string | null;
 };
 
-type AuthResult = { ok: boolean; error?: string };
+type AuthResult = {
+  ok: boolean;
+  error?: string;
+  needsConfirmation?: boolean;
+  message?: string;
+};
+
+export type AuthNotice = {
+  kind: "success" | "error";
+  message: string;
+};
 
 type StoreValue = {
   user: User | null;
   signedIn: boolean;
   /** False only while the initial Supabase session lookup is in flight. */
   authReady: boolean;
+  meLoading: boolean;
+  meError: string | null;
+  retryMe: () => void;
+  authNotice: AuthNotice | null;
+  clearAuthNotice: () => void;
+  callbackRedirectTo: string | null;
+  clearCallbackRedirectTo: () => void;
   signUp: (name: string, email: string, password: string) => Promise<AuthResult>;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signInAsGuest: () => void;
@@ -178,6 +201,29 @@ function mapAuthError(message: string): string {
   return "We could not complete that request. Please try again.";
 }
 
+function mapCallbackError(callback: Partial<AuthCallbackInfo>, fallbackMessage?: string): string {
+  const combined = `${callback.errorCode ?? ""} ${callback.error ?? ""} ${callback.errorDescription ?? ""} ${fallbackMessage ?? ""}`.toLowerCase();
+  if (combined.includes("expired") || combined.includes("otp_expired")) {
+    return "Your confirmation link has expired or was already used. Sign in below or create a new account.";
+  }
+  if (combined.includes("code verifier") || combined.includes("pkce")) {
+    return "Confirmation could not finish in this browser session. Please sign in with your email and password.";
+  }
+  if (combined.includes("access_denied") || combined.includes("invalid")) {
+    return "That confirmation link is invalid or has already been used. Please sign in below.";
+  }
+  return "We could not complete email confirmation. Please sign in with your email and password.";
+}
+
+const VERIFY_OTP_TYPES = new Set<EmailOtpType>([
+  "signup",
+  "invite",
+  "magiclink",
+  "recovery",
+  "email_change",
+  "email"
+]);
+
 function applyRun(
   progress: UserProgress,
   challengeId: string,
@@ -270,6 +316,11 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
   const [drafts, setDrafts] = useState<Record<string, EditorFiles>>(loadDrafts);
   const [sessionUser, setSessionUser] = useState<SupabaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [authNotice, setAuthNotice] = useState<AuthNotice | null>(null);
+  const [callbackRedirectTo, setCallbackRedirectTo] = useState<string | null>(null);
+
+  const clearAuthNotice = useCallback(() => setAuthNotice(null), []);
+  const clearCallbackRedirectTo = useCallback(() => setCallbackRedirectTo(null), []);
 
   const activeUserId = sessionUser?.id ?? null;
 
@@ -296,7 +347,8 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
   }, [drafts, activeUserId]);
 
   useEffect(() => {
-    if (!supabase) {
+    const client = supabase;
+    if (!client) {
       setAuthReady(true);
       return;
     }
@@ -308,21 +360,158 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
       if (active) setAuthReady(true);
     }, 8_000);
 
-    void supabase.auth
-      .getSession()
-      .then(({ data }) => {
+    const completeAuthInit = async () => {
+      const callback = peekInitialAuthCallback();
+      try {
+        const { data, error: sessionError } = await client.auth.getSession();
         if (!active) return;
-        window.clearTimeout(fallback);
-        setSessionUser(data.session?.user ?? null);
-        setAuthReady(true);
-      })
-      .catch(() => {
-        if (!active) return;
-        window.clearTimeout(fallback);
-        setAuthReady(true);
-      });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (callback?.isAuthCallback) {
+          if (callback.error || callback.errorCode || callback.errorDescription) {
+            clearInitialAuthCallback();
+            clearAuthParamsFromUrl();
+            setSessionUser(data.session?.user ?? null);
+            setAuthNotice({
+              kind: "error",
+              message: mapCallbackError(callback)
+            });
+            if (!data.session && window.location.pathname !== "/auth") {
+              setCallbackRedirectTo("/auth");
+            }
+            return;
+          }
+
+          if (callback.tokenHash && callback.type) {
+            const otpType = VERIFY_OTP_TYPES.has(callback.type as EmailOtpType)
+              ? (callback.type as EmailOtpType)
+              : "email";
+            const { data: verifyData, error: verifyError } = await client.auth.verifyOtp({
+              token_hash: callback.tokenHash,
+              type: otpType
+            });
+            if (!active) return;
+            clearInitialAuthCallback();
+            clearAuthParamsFromUrl();
+
+            if (verifyError) {
+              setSessionUser(null);
+              setAuthNotice({
+                kind: "error",
+                message: mapCallbackError(callback, verifyError.message)
+              });
+              if (window.location.pathname !== "/auth") {
+                setCallbackRedirectTo("/auth");
+              }
+              return;
+            }
+
+            if (verifyData.session) {
+              setSessionUser(verifyData.session.user);
+              setAuthNotice({
+                kind: "success",
+                message: "Email confirmed! You are now signed in."
+              });
+              if (window.location.pathname === "/" || window.location.pathname === "/auth") {
+                setCallbackRedirectTo("/dashboard");
+              }
+              return;
+            }
+
+            setSessionUser(null);
+            setAuthNotice({
+              kind: "success",
+              message: "Email confirmed! Please sign in to continue."
+            });
+            if (window.location.pathname !== "/auth") {
+              setCallbackRedirectTo("/auth");
+            }
+            return;
+          }
+
+          if (data.session) {
+            clearInitialAuthCallback();
+            clearAuthParamsFromUrl();
+            setSessionUser(data.session.user);
+            if (callback.isConfirmation) {
+              setAuthNotice({
+                kind: "success",
+                message: "Email confirmed! You are now signed in."
+              });
+            }
+            if (window.location.pathname === "/" || window.location.pathname === "/auth") {
+              setCallbackRedirectTo("/dashboard");
+            }
+            return;
+          }
+
+          if (callback.code) {
+            const { data: exchangeData, error: exchangeError } =
+              await client.auth.exchangeCodeForSession(callback.code);
+            if (!active) return;
+            clearInitialAuthCallback();
+            clearAuthParamsFromUrl();
+
+            if (exchangeData.session) {
+              setSessionUser(exchangeData.session.user);
+              setAuthNotice({
+                kind: "success",
+                message: "Email confirmed! You are now signed in."
+              });
+              if (window.location.pathname === "/" || window.location.pathname === "/auth") {
+                setCallbackRedirectTo("/dashboard");
+              }
+              return;
+            }
+
+            setSessionUser(null);
+            setAuthNotice({
+              kind: "error",
+              message: mapCallbackError(callback, exchangeError?.message)
+            });
+            if (window.location.pathname !== "/auth") {
+              setCallbackRedirectTo("/auth");
+            }
+            return;
+          }
+
+          clearInitialAuthCallback();
+          clearAuthParamsFromUrl();
+          setSessionUser(null);
+          setAuthNotice({
+            kind: "error",
+            message: mapCallbackError(callback, sessionError?.message)
+          });
+          if (window.location.pathname !== "/auth") {
+            setCallbackRedirectTo("/auth");
+          }
+          return;
+        }
+
+        setSessionUser(data.session?.user ?? null);
+      } catch (err) {
+        if (!active) return;
+        if (callback?.isAuthCallback) {
+          clearInitialAuthCallback();
+          clearAuthParamsFromUrl();
+          setAuthNotice({
+            kind: "error",
+            message: mapCallbackError(callback, err instanceof Error ? err.message : undefined)
+          });
+          if (window.location.pathname !== "/auth") {
+            setCallbackRedirectTo("/auth");
+          }
+        }
+      } finally {
+        if (active) {
+          window.clearTimeout(fallback);
+          setAuthReady(true);
+        }
+      }
+    };
+
+    void completeAuthInit();
+
+    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
       const nextUser = session?.user ?? null;
       // Defer out of Supabase's auth lock before any React state update that
       // can trigger another Supabase call (session read for the API token).
@@ -501,18 +690,37 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
         return outcome;
       }
 
+      const emailRedirectTo =
+        typeof window !== "undefined" ? `${window.location.origin}/auth` : undefined;
+
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
-        options: { data: { name: cleanName } },
+        options: {
+          data: { name: cleanName },
+          emailRedirectTo
+        },
       });
 
       if (error) return { ok: false, error: mapAuthError(error.message) };
 
-      if (!data.session) {
+      if (
+        !data.session &&
+        data.user &&
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length === 0
+      ) {
         return {
           ok: false,
-          error: "Check your email inbox to confirm your account, then sign in.",
+          error: "An account with that email already exists."
+        };
+      }
+
+      if (!data.session) {
+        return {
+          ok: true,
+          needsConfirmation: true,
+          message: "Check your email inbox and click the confirmation link to continue.",
         };
       }
 
@@ -699,12 +907,28 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
     [activeUserId, draftKeyFor, flush, updateRemoteData]
   );
 
-  const remoteLoading = Boolean(activeUserId) && meQuery.isLoading;
+  const meLoading = Boolean(activeUserId) && !meQuery.data && !meQuery.isError;
+  const meError =
+    activeUserId && meQuery.isError
+      ? meQuery.error instanceof Error
+        ? meQuery.error.message
+        : "The CodeCraft service is temporarily unavailable."
+      : null;
+  const retryMe = useCallback(() => {
+    void meQuery.refetch();
+  }, [meQuery]);
 
   const value: StoreValue = {
     user,
     signedIn: activeUserId ? true : Boolean(localUser),
     authReady,
+    meLoading,
+    meError,
+    retryMe,
+    authNotice,
+    clearAuthNotice,
+    callbackRedirectTo,
+    clearCallbackRedirectTo,
     signUp,
     signIn,
     signInAsGuest,
@@ -719,7 +943,7 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
 
   return (
     <StoreContext.Provider value={value}>
-      {authReady && !remoteLoading ? children : null}
+      {authReady ? children : null}
     </StoreContext.Provider>
   );
 }

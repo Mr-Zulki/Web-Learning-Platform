@@ -1,7 +1,7 @@
 import { FastifyInstance } from "fastify";
 import { buildApp } from "./app.js";
 import { env } from "./config/env.js";
-import { isDbInitialized, closeDb } from "./db/index.js";
+import { initDb, isDbInitialized, closeDb } from "./db/index.js";
 
 export const app = buildApp();
 
@@ -60,6 +60,13 @@ export const handleShutdown = createShutdownHandler(app);
  */
 export async function start(): Promise<string> {
   try {
+    // Open the pool before accepting traffic. Without this, the first
+    // authenticated request would fail until a /health probe happened to
+    // initialise the client lazily.
+    if (!isDbInitialized()) {
+      initDb();
+    }
+
     const address = await app.listen({
       port: env.PORT,
       host: env.HOST

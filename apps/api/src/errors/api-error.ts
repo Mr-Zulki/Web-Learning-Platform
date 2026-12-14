@@ -64,4 +64,12 @@ export class ApiError extends Error {
   static internal(message = "An unexpected error occurred while processing the request."): ApiError {
     return new ApiError(500, API_ERROR_CODES.INTERNAL_SERVER_ERROR, message);
   }
+
+  /** 503 - a required backing service (such as the database) is unavailable. */
+  static serviceUnavailable(
+    message = "The service is temporarily unavailable.",
+    code = "database_unavailable"
+  ): ApiError {
+    return new ApiError(503, code, message);
+  }
 }

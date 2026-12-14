@@ -8,3 +8,5 @@ dist/
 .env
 .env.local
 docs/steps/*-backup.md
+load-tests/.bin/
+load-tests/.perf/

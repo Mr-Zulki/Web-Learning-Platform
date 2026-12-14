@@ -79,6 +79,34 @@ export function highlightCss(code: string): string {
   return out;
 }
 
-export function highlight(code: string, language: "html" | "css"): string {
-  return language === "html" ? highlightHtml(code) : highlightCss(code);
+export function highlightJs(code: string): string {
+  let out = "";
+  let last = 0;
+  const re =
+    /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(const|let|var|function|return|if|else|for|while|of|in|new|class|extends|async|await|try|catch|finally|throw|typeof|instanceof|switch|case|break|continue|do|import|export|from|this)\b|\b(true|false|null|undefined)\b|\b(\d+(?:\.\d+)?)\b|([A-Za-z_$][\w$]*)(?=\s*\()|([{}()\[\];,.])|([=+\-*/%<>!&|?:]+)/g;
+
+  for (const match of code.matchAll(re)) {
+    const index = match.index ?? 0;
+    const token = match[0];
+    out += escapeHtml(code.slice(last, index));
+
+    if (match[1]) out += span("hl-comment", token);
+    else if (match[2]) out += span("hl-string", token);
+    else if (match[3]) out += span("hl-keyword", token);
+    else if (match[4]) out += span("hl-at", token);
+    else if (match[5]) out += span("hl-num", token);
+    else if (match[6]) out += span("hl-fn", token);
+    else if (match[7]) out += span("hl-punct", token);
+    else out += span("hl-prop", token);
+
+    last = index + token.length;
+  }
+
+  out += escapeHtml(code.slice(last));
+  return out;
+}
+
+export function highlight(code: string, language: "html" | "css" | "js"): string {
+  if (language === "html") return highlightHtml(code);
+  return language === "css" ? highlightCss(code) : highlightJs(code);
 }

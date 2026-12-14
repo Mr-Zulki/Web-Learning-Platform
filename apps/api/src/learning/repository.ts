@@ -15,17 +15,97 @@ import {
 import type { AuthenticatedUser } from "../auth/index.js";
 import {
   activity,
+  categorizeDatabaseError,
   completions,
   drafts,
   getDb,
+  initDb,
+  isDbInitialized,
   profiles,
   progress,
   runs,
   type AppDatabase
 } from "../db/index.js";
+import { ApiError } from "../errors/index.js";
 import type { LearningRepository, LearningSnapshot } from "./types.js";
 
 const MAX_SECONDS = 60 * 60 * 24 * 365 * 10;
+const DATABASE_UNAVAILABLE_CODE = "database_unavailable";
+const TRANSIENT_DB_ERROR_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EPIPE",
+  "CONNECTION_CLOSED",
+  "CONNECTION_ENDED",
+  "CONNECTION_DESTROYED",
+  "CONNECT_TIMEOUT"
+]);
+
+function isDatabaseOutageError(error: unknown, depth = 0): boolean {
+  if (!error || typeof error !== "object" || depth > 5) return false;
+  const code = "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
+  if (TRANSIENT_DB_ERROR_CODES.has(code)) return true;
+  const message = error instanceof Error ? error.message : String(error);
+  if (categorizeDatabaseError(message) !== "query_failed") return true;
+
+  if ("cause" in error && error.cause && isDatabaseOutageError(error.cause, depth + 1)) {
+    return true;
+  }
+  if (
+    "errors" in error &&
+    Array.isArray((error as { errors?: unknown[] }).errors) &&
+    (error as { errors: unknown[] }).errors.some((nested) =>
+      isDatabaseOutageError(nested, depth + 1)
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export interface LearningRepositoryOptions {
+  /** Override database lookup (used in tests for unconfigured/outage paths). */
+  getDb?: () => AppDatabase;
+}
+
+function resolveDb(customGetDb?: () => AppDatabase): AppDatabase {
+  if (customGetDb) {
+    try {
+      return customGetDb();
+    } catch (error) {
+      if (isDatabaseOutageError(error)) {
+        throw ApiError.serviceUnavailable("Database is unavailable.", DATABASE_UNAVAILABLE_CODE);
+      }
+      throw error;
+    }
+  }
+  if (isDbInitialized()) {
+    return getDb();
+  }
+  try {
+    return initDb().db;
+  } catch (error) {
+    if (isDatabaseOutageError(error)) {
+      throw ApiError.serviceUnavailable("Database is unavailable.", DATABASE_UNAVAILABLE_CODE);
+    }
+    throw error;
+  }
+}
+
+async function withDbErrorHandling<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (isDatabaseOutageError(error)) {
+      throw ApiError.serviceUnavailable("Database is unavailable.", DATABASE_UNAVAILABLE_CODE);
+    }
+    throw error;
+  }
+}
 
 function firstNameFromEmail(email: string): string {
   const localPart = email.includes("@") ? email.slice(0, email.indexOf("@")) : email;
@@ -63,7 +143,8 @@ async function ensureProfile(db: AppDatabase, authUser: AuthenticatedUser) {
     return existing[0];
   }
 
-  const email = authUser.email ?? `${authUser.id}@guest.codecraft.local`;
+  const rawEmail = typeof authUser.email === "string" ? authUser.email.trim() : "";
+  const email = rawEmail.length > 0 ? rawEmail : `${authUser.id}@guest.codecraft.local`;
 
   await db
     .insert(profiles)
@@ -72,7 +153,7 @@ async function ensureProfile(db: AppDatabase, authUser: AuthenticatedUser) {
       name: displayNameFor(authUser, email),
       email,
       plan: "free",
-      isGuest: authUser.isAnonymous || !authUser.email
+      isGuest: authUser.isAnonymous || rawEmail.length === 0
     })
     .onConflictDoNothing({ target: profiles.id });
 
@@ -210,253 +291,269 @@ function toUser(
  * every query is nevertheless scoped by the verified JWT subject. RLS remains
  * the defence-in-depth layer for direct PostgREST access.
  */
-export function createLearningRepository(): LearningRepository {
+export function createLearningRepository(
+  options: LearningRepositoryOptions = {}
+): LearningRepository {
+  const getActiveDb = () => resolveDb(options.getDb);
+
   return {
     async getSnapshot(authUser: AuthenticatedUser): Promise<LearningSnapshot> {
-      const db = getDb();
-      const profile = await ensureProfile(db, authUser);
-      const progressRow = await ensureProgress(db, profile.id);
+      return withDbErrorHandling(async () => {
+        const db = getActiveDb();
+        const profile = await ensureProfile(db, authUser);
+        const progressRow = await ensureProgress(db, profile.id);
 
-      const [draftRows, activityMap, completionMap] = await Promise.all([
-        db.select().from(drafts).where(eq(drafts.userId, profile.id)),
-        loadActivity(db, profile.id),
-        loadCompletions(db, profile.id)
-      ]);
+        const [draftRows, activityMap, completionMap] = await Promise.all([
+          db.select().from(drafts).where(eq(drafts.userId, profile.id)),
+          loadActivity(db, profile.id),
+          loadCompletions(db, profile.id)
+        ]);
 
-      const draftMap: Record<string, EditorFiles> = {};
-      for (const row of draftRows) {
-        draftMap[row.challengeId] = toEditorFiles(row);
-      }
+        const draftMap: Record<string, EditorFiles> = {};
+        for (const row of draftRows) {
+          draftMap[row.challengeId] = toEditorFiles(row);
+        }
 
-      return {
-        user: toUser(profile, progressRow, activityMap, completionMap),
-        drafts: draftMap
-      };
+        return {
+          user: toUser(profile, progressRow, activityMap, completionMap),
+          drafts: draftMap
+        };
+      });
     },
 
     async updatePlan(authUser: AuthenticatedUser, plan: Plan): Promise<Plan> {
-      const db = getDb();
-      await ensureProfile(db, authUser);
+      return withDbErrorHandling(async () => {
+        const db = getActiveDb();
+        await ensureProfile(db, authUser);
 
-      const [updated] = await db
-        .update(profiles)
-        .set({ plan, updatedAt: new Date().toISOString() })
-        .where(eq(profiles.id, authUser.id))
-        .returning({ plan: profiles.plan });
+        const [updated] = await db
+          .update(profiles)
+          .set({ plan, updatedAt: new Date().toISOString() })
+          .where(eq(profiles.id, authUser.id))
+          .returning({ plan: profiles.plan });
 
-      return normalizePlan(updated.plan);
+        return normalizePlan(updated.plan);
+      });
     },
 
     async recordRun(
       authUser: AuthenticatedUser,
       input: RecordRunRequest
     ): Promise<UserProgress> {
-      const db = getDb();
-      const profile = await ensureProfile(db, authUser);
-      await ensureProgress(db, profile.id);
-      const now = new Date().toISOString();
-      const activityDate = input.activityDate ?? formatDateKey(new Date());
+      return withDbErrorHandling(async () => {
+        const db = getActiveDb();
+        const profile = await ensureProfile(db, authUser);
+        await ensureProgress(db, profile.id);
+        const now = new Date().toISOString();
+        const activityDate = input.activityDate ?? formatDateKey(new Date());
 
-      return db.transaction(async (tx) => {
-        // Serialize concurrent writes for one user so runs/solved/activity are
-        // never lost to a read-modify-write race.
-        const [locked] = await tx
-          .select()
-          .from(progress)
-          .where(eq(progress.userId, profile.id))
-          .for("update");
+        return db.transaction(async (tx) => {
+          // Serialize concurrent writes for one user so runs/solved/activity are
+          // never lost to a read-modify-write race.
+          const [locked] = await tx
+            .select()
+            .from(progress)
+            .where(eq(progress.userId, profile.id))
+            .for("update");
 
-        if (!locked) {
-          throw new Error("Unable to lock the authenticated user's progress row.");
-        }
+          if (!locked) {
+            throw new Error("Unable to lock the authenticated user's progress row.");
+          }
 
-        const inserted = await tx
-          .insert(runs)
-          .values({
-            id: input.runId,
-            userId: profile.id,
-            challengeId: input.challengeId,
-            passed: input.passed,
-            total: input.total,
-            durationMs: input.durationMs ?? null
-          })
-          .onConflictDoNothing({ target: runs.id })
-          .returning({ id: runs.id });
-
-        let apply = inserted.length > 0;
-
-        if (!apply) {
-          const [existing] = await tx
-            .select({ userId: runs.userId })
-            .from(runs)
-            .where(eq(runs.id, input.runId))
-            .limit(1);
-
-          // A colliding run id belonging to another user must never suppress
-          // this user's run. Fall back to a server-generated id.
-          if (!existing || existing.userId !== profile.id) {
-            await tx.insert(runs).values({
+          const inserted = await tx
+            .insert(runs)
+            .values({
+              id: input.runId,
               userId: profile.id,
               challengeId: input.challengeId,
               passed: input.passed,
               total: input.total,
               durationMs: input.durationMs ?? null
-            });
-            apply = true;
-          }
-        }
-
-        const [activityRows, completionRows] = await Promise.all([
-          tx
-            .select({ date: activity.date, count: activity.count })
-            .from(activity)
-            .where(eq(activity.userId, profile.id)),
-          tx
-            .select({
-              challengeId: completions.challengeId,
-              completedAt: completions.completedAt
             })
-            .from(completions)
-            .where(eq(completions.userId, profile.id))
-        ]);
+            .onConflictDoNothing({ target: runs.id })
+            .returning({ id: runs.id });
 
-        const activityMap: Record<string, number> = {};
-        for (const row of activityRows) activityMap[row.date] = row.count;
+          let apply = inserted.length > 0;
 
-        const completionMap: Record<string, string> = {};
-        for (const row of completionRows) {
-          completionMap[row.challengeId] = row.completedAt;
-        }
+          if (!apply) {
+            const [existing] = await tx
+              .select({ userId: runs.userId })
+              .from(runs)
+              .where(eq(runs.id, input.runId))
+              .limit(1);
 
-        if (!apply) {
-          // Idempotent replay: the run was already counted. Return the stored
-          // aggregate unchanged so a retry cannot inflate progress.
-          return buildProgress(locked, activityMap, completionMap);
-        }
-
-        const solved = {
-          ...locked.solved,
-          [input.challengeId]: Math.max(
-            locked.solved[input.challengeId] ?? 0,
-            input.passed
-          )
-        };
-
-        const completed = { ...locked.completed };
-        if (input.passed >= input.total && !completed[input.challengeId]) {
-          completed[input.challengeId] = now;
-        }
-
-        activityMap[activityDate] = (activityMap[activityDate] ?? 0) + 1;
-
-        await tx
-          .insert(activity)
-          .values({ userId: profile.id, date: activityDate, count: 1 })
-          .onConflictDoUpdate({
-            target: [activity.userId, activity.date],
-            set: {
-              count: sql`${activity.count} + 1`,
-              updatedAt: now
+            // A colliding run id belonging to another user must never suppress
+            // this user's run. Fall back to a server-generated id.
+            if (!existing || existing.userId !== profile.id) {
+              await tx.insert(runs).values({
+                userId: profile.id,
+                challengeId: input.challengeId,
+                passed: input.passed,
+                total: input.total,
+                durationMs: input.durationMs ?? null
+              });
+              apply = true;
             }
-          });
+          }
 
-        if (input.passed >= input.total) {
+          const [activityRows, completionRows] = await Promise.all([
+            tx
+              .select({ date: activity.date, count: activity.count })
+              .from(activity)
+              .where(eq(activity.userId, profile.id)),
+            tx
+              .select({
+                challengeId: completions.challengeId,
+                completedAt: completions.completedAt
+              })
+              .from(completions)
+              .where(eq(completions.userId, profile.id))
+          ]);
+
+          const activityMap: Record<string, number> = {};
+          for (const row of activityRows) activityMap[row.date] = row.count;
+
+          const completionMap: Record<string, string> = {};
+          for (const row of completionRows) {
+            completionMap[row.challengeId] = row.completedAt;
+          }
+
+          if (!apply) {
+            // Idempotent replay: the run was already counted. Return the stored
+            // aggregate unchanged so a retry cannot inflate progress.
+            return buildProgress(locked, activityMap, completionMap);
+          }
+
+          const solved = {
+            ...locked.solved,
+            [input.challengeId]: Math.max(
+              locked.solved[input.challengeId] ?? 0,
+              input.passed
+            )
+          };
+
+          const completed = { ...locked.completed };
+          if (input.passed >= input.total && !completed[input.challengeId]) {
+            completed[input.challengeId] = now;
+          }
+
+          activityMap[activityDate] = (activityMap[activityDate] ?? 0) + 1;
+
           await tx
-            .insert(completions)
-            .values({
-              userId: profile.id,
-              challengeId: input.challengeId,
-              completedAt: now
-            })
-            .onConflictDoNothing({
-              target: [completions.userId, completions.challengeId]
+            .insert(activity)
+            .values({ userId: profile.id, date: activityDate, count: 1 })
+            .onConflictDoUpdate({
+              target: [activity.userId, activity.date],
+              set: {
+                count: sql`${activity.count} + 1`,
+                updatedAt: now
+              }
             });
-          completionMap[input.challengeId] = completionMap[input.challengeId] ?? now;
-        }
 
-        const streakBest = Math.max(
-          locked.streakBest,
-          bestStreak(activityMap),
-          computeStreak(activityMap, new Date(`${activityDate}T12:00:00`))
-        );
+          if (input.passed >= input.total) {
+            await tx
+              .insert(completions)
+              .values({
+                userId: profile.id,
+                challengeId: input.challengeId,
+                completedAt: now
+              })
+              .onConflictDoNothing({
+                target: [completions.userId, completions.challengeId]
+              });
+            completionMap[input.challengeId] = completionMap[input.challengeId] ?? now;
+          }
 
-        const [updated] = await tx
-          .update(progress)
-          .set({
-            solved,
-            completed,
-            runs: locked.runs + 1,
-            streakBest,
-            updatedAt: now
-          })
-          .where(eq(progress.userId, profile.id))
-          .returning();
+          const streakBest = Math.max(
+            locked.streakBest,
+            bestStreak(activityMap),
+            computeStreak(activityMap, new Date(`${activityDate}T12:00:00`))
+          );
 
-        return buildProgress(updated, activityMap, completionMap);
+          const [updated] = await tx
+            .update(progress)
+            .set({
+              solved,
+              completed,
+              runs: locked.runs + 1,
+              streakBest,
+              updatedAt: now
+            })
+            .where(eq(progress.userId, profile.id))
+            .returning();
+
+          return buildProgress(updated, activityMap, completionMap);
+        });
       });
     },
 
     async setTimeSpent(authUser: AuthenticatedUser, seconds: number): Promise<number> {
-      const db = getDb();
-      const profile = await ensureProfile(db, authUser);
-      await ensureProgress(db, profile.id);
-      const requested = Math.min(Math.max(Math.trunc(seconds), 0), MAX_SECONDS);
+      return withDbErrorHandling(async () => {
+        const db = getActiveDb();
+        const profile = await ensureProfile(db, authUser);
+        await ensureProgress(db, profile.id);
+        const requested = Math.min(Math.max(Math.trunc(seconds), 0), MAX_SECONDS);
 
-      return db.transaction(async (tx) => {
-        const [row] = await tx
-          .select({ seconds: progress.seconds })
-          .from(progress)
-          .where(eq(progress.userId, profile.id))
-          .for("update");
+        return db.transaction(async (tx) => {
+          const [row] = await tx
+            .select({ seconds: progress.seconds })
+            .from(progress)
+            .where(eq(progress.userId, profile.id))
+            .for("update");
 
-        const next = Math.max(row?.seconds ?? 0, requested);
+          const next = Math.max(row?.seconds ?? 0, requested);
 
-        await tx
-          .update(progress)
-          .set({ seconds: next, updatedAt: new Date().toISOString() })
-          .where(eq(progress.userId, profile.id));
+          await tx
+            .update(progress)
+            .set({ seconds: next, updatedAt: new Date().toISOString() })
+            .where(eq(progress.userId, profile.id));
 
-        return next;
+          return next;
+        });
       });
     },
 
     async saveDraft(authUser, challengeId, files) {
-      const db = getDb();
-      const profile = await ensureProfile(db, authUser);
-      const now = new Date().toISOString();
+      return withDbErrorHandling(async () => {
+        const db = getActiveDb();
+        const profile = await ensureProfile(db, authUser);
+        const now = new Date().toISOString();
 
-      const [row] = await db
-        .insert(drafts)
-        .values({
-          userId: profile.id,
-          challengeId,
-          html: files.html,
-          css: files.css,
-          js: files.js ?? null
-        })
-        .onConflictDoUpdate({
-          target: [drafts.userId, drafts.challengeId],
-          set: {
+        const [row] = await db
+          .insert(drafts)
+          .values({
+            userId: profile.id,
+            challengeId,
             html: files.html,
             css: files.css,
-            js: files.js ?? null,
-            updatedAt: now
-          }
-        })
-        .returning();
+            js: files.js ?? null
+          })
+          .onConflictDoUpdate({
+            target: [drafts.userId, drafts.challengeId],
+            set: {
+              html: files.html,
+              css: files.css,
+              js: files.js ?? null,
+              updatedAt: now
+            }
+          })
+          .returning();
 
-      return {
-        challengeId: row.challengeId,
-        files: toEditorFiles(row),
-        updatedAt: row.updatedAt
-      };
+        return {
+          challengeId: row.challengeId,
+          files: toEditorFiles(row),
+          updatedAt: row.updatedAt
+        };
+      });
     },
 
     async deleteDraft(authUser, challengeId) {
-      const db = getDb();
-      await db
-        .delete(drafts)
-        .where(and(eq(drafts.userId, authUser.id), eq(drafts.challengeId, challengeId)));
+      return withDbErrorHandling(async () => {
+        const db = getActiveDb();
+        await db
+          .delete(drafts)
+          .where(and(eq(drafts.userId, authUser.id), eq(drafts.challengeId, challengeId)));
+      });
     }
   };
 }

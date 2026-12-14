@@ -9,10 +9,14 @@ import {
   moduleTotals,
 } from "../lib/stats";
 import { runAssertions } from "../lib/runner";
-import type { EditorFiles, TestResult } from "../lib/types";
+import type { EditorFiles, LessonModule, TestResult } from "../lib/types";
+import { markBadgeCelebrated, shouldTriggerChapterCelebration } from "../lib/celebration";
+import { playCelebrationTune, unlockCelebrationAudio, useSoundPreference } from "../lib/sound";
+import { BadgeCelebrationModal } from "../components/BadgeCelebrationModal";
 import { CodeEditor } from "../components/CodeEditor";
 import { LivePreview, TestConsole } from "../components/LivePreview";
 import type { Viewport } from "../components/LivePreview";
+import { Reveal } from "../components/Reveal";
 import { Icon, Pill, ProgressBar, RichText, StatusDot } from "../components/ui";
 import { SiteHeader } from "../components/Chrome";
 
@@ -48,14 +52,28 @@ export function Workspace() {
   const [viewport, setViewport] = useState<Viewport>("desktop");
   const [mobilePane, setMobilePane] = useState<MobilePane>("editor");
   const [showSolution, setShowSolution] = useState(false);
+  const [solutionTab, setSolutionTab] = useState<"html" | "css" | "js">("css");
   const [showToast, setShowToast] = useState(false);
+  const [celebratedModule, setCelebratedModule] = useState<LessonModule | null>(null);
+  const [soundEnabled, toggleSound] = useSoundPreference();
   const secondsRef = useRef(0);
+  const specsScrollRef = useRef<HTMLDivElement | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const activeChallengeRef = useRef(challenge.id);
+  activeChallengeRef.current = challenge.id;
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     setFiles(getDraft(challenge.id) ?? challenge.starter);
     setResults([]);
     setElapsed(null);
     setShowSolution(false);
+    setSolutionTab(challenge.solution.js ? "js" : "css");
     setRunning(false);
     setMobilePane("editor");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -92,18 +110,56 @@ export function Workspace() {
 
   const run = useCallback(async () => {
     if (running) return;
+    const runChallengeId = challenge.id;
+    unlockCelebrationAudio();
     setRunning(true);
-    const outcome = await runAssertions(files.html, files.css, challenge.assertions);
+    const outcome = await runAssertions(files.html, files.css, files.js, challenge.assertions);
+    if (activeChallengeRef.current !== runChallengeId) {
+      setRunning(false);
+      return;
+    }
     const passed = outcome.results.filter((result) => result.passed).length;
     setResults(outcome.results);
     setElapsed(outcome.ms);
     setRunning(false);
+
+    const celebrate = shouldTriggerChapterCelebration({
+      userId: user?.id,
+      previousProgress: user?.progress,
+      module,
+      challengeId: challenge.id,
+      passed,
+      total: challenge.assertions.length,
+    });
+
     recordRun(challenge.id, passed, challenge.assertions.length);
-    if (passed === challenge.assertions.length) {
-      setShowToast(true);
-      window.setTimeout(() => setShowToast(false), 4200);
+
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
     }
-  }, [challenge.assertions, challenge.id, files.css, files.html, recordRun, running]);
+
+    if (celebrate) {
+      markBadgeCelebrated(user?.id, module.id);
+      setShowToast(false);
+      setCelebratedModule(module);
+      playCelebrationTune();
+    } else if (passed === challenge.assertions.length) {
+      setShowToast(true);
+      toastTimerRef.current = window.setTimeout(() => setShowToast(false), 4200);
+    }
+  }, [
+    challenge.assertions,
+    challenge.id,
+    files.css,
+    files.html,
+    files.js,
+    module,
+    recordRun,
+    running,
+    user?.id,
+    user?.progress,
+  ]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -129,6 +185,12 @@ export function Workspace() {
     return flat[position + 1] ?? null;
   }, [challenge.id]);
 
+  const solutionFiles = useMemo(
+    () => (["html", "css", "js"] as const).filter((key) => (challenge.solution[key] ?? "").trim().length > 0),
+    [challenge.solution],
+  );
+  const solutionKey = solutionFiles.includes(solutionTab) ? solutionTab : solutionFiles[0] ?? "css";
+
   const passedCount = results.filter((result) => result.passed).length;
   const allPassed = results.length > 0 && passedCount === challenge.assertions.length;
   const totals = moduleTotals(module);
@@ -136,10 +198,10 @@ export function Workspace() {
   const overall = CURRICULUM.findIndex((item) => item.id === module.id);
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface">
+    <div className="flex min-h-screen flex-col bg-surface lg:h-screen lg:overflow-hidden">
       <SiteHeader variant="compact" />
 
-      <div className="flex flex-wrap items-center justify-between gap-space-md bg-surface-container-lowest px-space-md py-space-sm shadow-sm">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-space-md bg-surface-container-lowest px-space-md py-space-sm shadow-sm">
         <div className="flex items-center gap-space-md">
           <div className="flex items-center gap-space-xs text-body-sm text-on-surface-variant">
             <Link to="/roadmap" className="transition-colors hover:text-primary">
@@ -147,7 +209,7 @@ export function Workspace() {
             </Link>
             <Icon name="chevron_right" className="text-[16px] text-outline" />
             <span className="font-jakarta text-body-md font-semibold text-on-surface">
-              Lesson {`0${module.order}`}: {module.title}
+              Lesson {String(module.order).padStart(2, "0")}: {module.title}
             </span>
           </div>
           <div className="hidden h-4 w-px bg-surface-variant sm:block" />
@@ -167,8 +229,19 @@ export function Workspace() {
           <div className="flex items-center gap-space-sm">
             <button
               type="button"
+              onClick={() => toggleSound()}
+              aria-label={soundEnabled ? "Mute celebration sounds" : "Enable celebration sounds"}
+              aria-pressed={soundEnabled}
+              title={soundEnabled ? "Sound on" : "Sound off"}
+              className="flex items-center gap-1 rounded-lg bg-surface-container px-2.5 py-1.5 font-jakarta text-body-sm text-on-surface-variant shadow-sm transition-all duration-150 hover:bg-surface-container-high active:scale-[0.98]"
+            >
+              <Icon name={soundEnabled ? "volume_up" : "volume_off"} className="text-[16px]" />
+              <span className="hidden xl:inline">{soundEnabled ? "Sound" : "Muted"}</span>
+            </button>
+            <button
+              type="button"
               onClick={reset}
-              className="flex items-center gap-1 rounded-lg bg-surface-container px-3 py-1.5 font-jakarta text-body-sm text-on-surface-variant shadow-sm transition-colors hover:bg-surface-container-high"
+              className="flex items-center gap-1 rounded-lg bg-surface-container px-3 py-1.5 font-jakarta text-body-sm text-on-surface-variant shadow-sm transition-all duration-150 hover:bg-surface-container-high active:scale-[0.98]"
             >
               <Icon name="restart_alt" className="text-[16px]" />
               <span className="hidden sm:inline">Reset Code</span>
@@ -177,7 +250,7 @@ export function Workspace() {
               type="button"
               onClick={() => void run()}
               disabled={running}
-              className="primary-cta flex items-center gap-1 rounded-lg px-4 py-1.5 font-jakarta text-body-sm font-semibold text-on-primary transition-all disabled:cursor-wait disabled:opacity-80"
+              className="primary-cta flex items-center gap-1 rounded-lg px-4 py-1.5 font-jakarta text-body-sm font-semibold text-on-primary transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80"
             >
               <Icon name={running ? "hourglass_top" : "play_arrow"} className="text-[18px]" />
               {running ? "Running" : "Run Tests"}
@@ -185,7 +258,7 @@ export function Workspace() {
             <button
               type="button"
               onClick={() => navigate(nextChallenge ? `/workspace/${nextChallenge.challenge.id}` : "/dashboard")}
-              className="flex items-center gap-1 rounded-lg bg-primary-fixed px-3 py-1.5 font-jakarta text-body-sm text-on-primary-fixed transition-colors hover:bg-secondary-fixed"
+              className="flex items-center gap-1 rounded-lg bg-primary-fixed px-3 py-1.5 font-jakarta text-body-sm text-on-primary-fixed transition-all duration-150 hover:bg-secondary-fixed active:scale-[0.98]"
             >
               <span className="hidden sm:inline">{allPassed ? "Next Challenge" : "Skip"}</span>
               <Icon name="arrow_forward" className="text-[18px]" />
@@ -206,7 +279,7 @@ export function Workspace() {
             key={pane.id}
             type="button"
             onClick={() => setMobilePane(pane.id)}
-            className={`flex flex-1 items-center justify-center gap-1 rounded-t-lg px-2 py-2 font-jakarta text-body-sm ${
+            className={`flex flex-1 items-center justify-center gap-1 rounded-t-lg px-2 py-2 font-jakarta text-body-sm transition-all duration-150 active:scale-[0.98] ${
               mobilePane === pane.id
                 ? "bg-surface-container-lowest text-primary shadow-sm"
                 : "text-on-surface-variant hover:bg-surface-container"
@@ -218,10 +291,10 @@ export function Workspace() {
         ))}
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-space-md bg-surface-container-low p-space-md lg:grid-cols-12">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-space-md bg-surface-container-low p-space-md lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)]">
         {/* Directive specs */}
         <section
-          className={`min-h-0 flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm lg:col-span-4 lg:flex lg:max-h-[calc(100vh-158px)] ${
+          className={`min-h-0 flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm lg:col-span-4 lg:flex lg:h-full ${
             mobilePane === "instructions" ? "flex" : "hidden"
           }`}
         >
@@ -244,123 +317,150 @@ export function Workspace() {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-space-lg overflow-y-auto px-space-lg py-space-lg scrollbar-thin">
-            <div className="space-y-space-md rounded-xl border border-surface-variant/50 bg-surface-container-low p-space-lg shadow-sm">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-space-xs">
-                  <Icon name="target" className="text-[20px] text-secondary" />
-                  <h2 className="font-jakarta text-title-md font-semibold text-on-surface">Challenge Objective</h2>
-                </div>
-                <span className="rounded-full bg-secondary-container px-space-sm py-0.5 font-label-pill text-label-pill font-semibold uppercase text-on-secondary-container">
-                  Active
-                </span>
-              </div>
-              <p className="text-body-md leading-6 text-on-surface">{challenge.objective}</p>
-              <div className="space-y-space-sm text-body-sm text-on-surface-variant">
-                {challenge.bullets.map((bullet) => (
-                  <div key={bullet} className="flex items-start gap-space-sm">
-                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-secondary" />
-                    <span>
-                      <RichText text={bullet} />
-                    </span>
+          <div ref={specsScrollRef} className="min-h-0 flex-1 space-y-space-lg overflow-y-auto px-space-lg py-space-lg scrollbar-thin">
+            <Reveal variant="left" scrollRootRef={specsScrollRef}>
+              <div className="space-y-space-md rounded-xl border border-surface-variant/50 bg-surface-container-low p-space-lg shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-space-xs">
+                    <Icon name="target" className="text-[20px] text-secondary" />
+                    <h2 className="font-jakarta text-title-md font-semibold text-on-surface">Challenge Objective</h2>
                   </div>
-                ))}
+                  <span className="rounded-full bg-secondary-container px-space-sm py-0.5 font-label-pill text-label-pill font-semibold uppercase text-on-secondary-container">
+                    Active
+                  </span>
+                </div>
+                <p className="text-body-md leading-6 text-on-surface">{challenge.objective}</p>
+                <div className="space-y-space-sm text-body-sm text-on-surface-variant">
+                  {challenge.bullets.map((bullet) => (
+                    <div key={bullet} className="flex items-start gap-space-sm">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-secondary" />
+                      <span>
+                        <RichText text={bullet} />
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            </Reveal>
 
             <div className="space-y-space-sm">
-              <div className="flex items-center gap-space-xs">
-                <Icon name="menu_book" className="text-[16px] text-primary" />
-                <h3 className="font-jakarta text-body-md font-semibold text-on-surface">Syntax Quick-Sheet</h3>
-              </div>
+              <Reveal variant="up" scrollRootRef={specsScrollRef}>
+                <div className="flex items-center gap-space-xs">
+                  <Icon name="menu_book" className="text-[16px] text-primary" />
+                  <h3 className="font-jakarta text-body-md font-semibold text-on-surface">Syntax Quick-Sheet</h3>
+                </div>
+              </Reveal>
               <div className="grid grid-cols-1 gap-space-sm">
-                {challenge.syntax.map((card) => (
-                  <div key={card.code} className="rounded-lg border border-surface-variant/40 bg-surface-container-low p-space-md">
-                    <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <code className="truncate font-label-code-sm font-bold text-primary">{card.code}</code>
-                      <span className="shrink-0 font-label-pill text-label-pill uppercase text-outline">{card.kind}</span>
+                {challenge.syntax.map((card, cardIdx) => (
+                  <Reveal key={card.code} variant="pop" delay={cardIdx * 70} scrollRootRef={specsScrollRef}>
+                    <div
+                      className="rounded-lg border border-surface-variant/40 bg-surface-container-low p-space-md transition-all duration-150 hover:border-primary/30 hover:bg-surface-container-lowest hover:shadow-sm"
+                    >
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <code className="truncate font-label-code-sm font-bold text-primary">{card.code}</code>
+                        <span className="shrink-0 font-label-pill text-label-pill uppercase text-outline">{card.kind}</span>
+                      </div>
+                      <p className="text-body-sm leading-5 text-on-surface-variant">{card.description}</p>
                     </div>
-                    <p className="text-body-sm leading-5 text-on-surface-variant">{card.description}</p>
-                  </div>
+                  </Reveal>
                 ))}
               </div>
             </div>
 
             <div className="space-y-space-sm pt-space-xs">
-              <div className="flex items-center justify-between text-on-surface-variant">
-                <span className="font-label-pill text-label-pill font-semibold uppercase text-outline">
-                  Live Unit Assertions
-                </span>
-                <span className="font-label-code-sm text-label-code-sm font-semibold text-primary">
-                  {results.length > 0 ? `${passedCount} of ${challenge.assertions.length} Passed` : `${challenge.assertions.length} checks`}
-                </span>
-              </div>
+              <Reveal variant="up" scrollRootRef={specsScrollRef}>
+                <div className="flex items-center justify-between text-on-surface-variant">
+                  <span className="font-label-pill text-label-pill font-semibold uppercase text-outline">
+                    Live Unit Assertions
+                  </span>
+                  <span className="font-label-code-sm text-label-code-sm font-semibold text-primary">
+                    {results.length > 0 ? `${passedCount} of ${challenge.assertions.length} Passed` : `${challenge.assertions.length} checks`}
+                  </span>
+                </div>
+              </Reveal>
               <div className="space-y-space-sm">
                 {challenge.assertions.map((assertion, assertionIndex) => {
                   const result = results[assertionIndex];
                   const isRunning = running && !result;
                   const state = result ? (result.passed ? "passed" : "failed") : isRunning ? "running" : "pending";
                   return (
-                    <div
-                      key={assertion.id}
-                      className={`flex items-center justify-between rounded-lg border p-space-sm px-space-md shadow-sm ${
-                        state === "passed"
-                          ? "border-surface-variant/40 bg-surface-container-lowest"
-                          : state === "running"
-                            ? "border-secondary/40 bg-primary-fixed/40"
-                            : state === "failed"
-                              ? "border-error/30 bg-error-container/40"
-                              : "border-surface-variant/40 bg-surface-container-lowest"
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-space-sm">
-                        {state === "passed" ? (
-                          <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600">
-                            <Icon name="check" className="text-[14px]" />
-                          </div>
-                        ) : state === "running" ? (
-                          <div className="relative flex h-5 w-5 shrink-0 items-center justify-center">
-                            <span className="absolute h-4 w-4 animate-ping rounded-full bg-secondary opacity-70" />
-                            <span className="h-3 w-3 rounded-full bg-secondary" />
-                          </div>
-                        ) : state === "failed" ? (
-                          <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-error/10 text-error">
-                            <Icon name="close" className="text-[14px]" />
-                          </div>
-                        ) : (
-                          <div className="h-5 w-5 shrink-0 rounded-full border-2 border-dashed border-outline-variant" />
-                        )}
-                        <span className={`truncate text-body-sm ${state === "failed" ? "text-error" : "text-on-surface"}`}>
-                          {assertion.label}
-                        </span>
-                      </div>
-                      <span
-                        className={`shrink-0 pl-2 font-label-pill text-[10px] font-semibold uppercase ${
+                    <Reveal key={assertion.id} variant="left" delay={assertionIndex * 60} scrollRootRef={specsScrollRef}>
+                      <div
+                        className={`flex items-center justify-between rounded-lg border p-space-sm px-space-md shadow-sm transition-all duration-200 ${
                           state === "passed"
-                            ? "text-secondary"
-                            : state === "failed"
-                              ? "text-error"
-                              : state === "running"
-                                ? "text-primary"
-                                : "text-outline"
+                            ? "border-emerald-500/30 bg-emerald-50/40"
+                            : state === "running"
+                              ? "border-secondary/40 bg-primary-fixed/40"
+                              : state === "failed"
+                                ? "border-error/30 bg-error-container/40"
+                                : "border-surface-variant/40 bg-surface-container-lowest"
                         }`}
                       >
-                        {state === "passed" ? "Passed" : state === "failed" ? "Failed" : state === "running" ? "Running" : "Pending"}
-                      </span>
-                    </div>
+                        <div className="flex min-w-0 items-center gap-space-sm">
+                          {state === "passed" ? (
+                            <div className="cc-check-pop flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600">
+                              <Icon name="check" className="text-[14px]" />
+                            </div>
+                          ) : state === "running" ? (
+                            <div className="relative flex h-5 w-5 shrink-0 items-center justify-center">
+                              <span className="absolute h-4 w-4 animate-ping rounded-full bg-secondary opacity-70" />
+                              <span className="h-3 w-3 rounded-full bg-secondary" />
+                            </div>
+                          ) : state === "failed" ? (
+                            <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-error/10 text-error">
+                              <Icon name="close" className="text-[14px]" />
+                            </div>
+                          ) : (
+                            <div className="h-5 w-5 shrink-0 rounded-full border-2 border-dashed border-outline-variant" />
+                          )}
+                          <span className={`truncate text-body-sm ${state === "failed" ? "text-error" : "text-on-surface"}`}>
+                            {assertion.label}
+                          </span>
+                        </div>
+                        <span
+                          className={`shrink-0 pl-2 font-label-pill text-[10px] font-semibold uppercase ${
+                            state === "passed"
+                              ? "text-secondary"
+                              : state === "failed"
+                                ? "text-error"
+                                : state === "running"
+                                  ? "text-primary"
+                                  : "text-outline"
+                          }`}
+                        >
+                          {state === "passed" ? "Passed" : state === "failed" ? "Failed" : state === "running" ? "Running" : "Pending"}
+                        </span>
+                      </div>
+                    </Reveal>
                   );
                 })}
               </div>
             </div>
 
             {showSolution && (
-              <div className="space-y-space-sm rounded-lg border border-secondary/30 bg-secondary-fixed/30 p-space-md">
-                <div className="flex items-center justify-between">
+              <div className="animate-fade-up space-y-space-sm rounded-lg border border-secondary/30 bg-secondary-fixed/30 p-space-md">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-jakarta text-body-sm font-bold text-primary">Reference solution</span>
-                  <Pill tone="secondary">CSS</Pill>
+                  <div className="flex items-center gap-1">
+                    {solutionFiles.map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setSolutionTab(key)}
+                        aria-pressed={solutionKey === key}
+                        className={`rounded px-2 py-0.5 font-label-pill text-[10px] font-semibold uppercase transition-all duration-150 active:scale-95 ${
+                          solutionKey === key
+                            ? "bg-primary text-white"
+                            : "bg-surface-container-high text-on-surface-variant hover:bg-surface-variant"
+                        }`}
+                      >
+                        {key === "html" ? "HTML" : key === "css" ? "CSS" : "JS"}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <pre className="max-h-52 overflow-auto whitespace-pre rounded-lg bg-editor-base p-space-md font-label-code-sm text-[11.5px] leading-6 text-[#c5c5d3] scrollbar-thin">
-                  {challenge.solution.css.trim()}
+                  {(challenge.solution[solutionKey] ?? "").trim()}
                 </pre>
               </div>
             )}
@@ -384,37 +484,40 @@ export function Workspace() {
 
         {/* Editor */}
         <div
-          className={`min-h-0 flex-col lg:col-span-4 lg:flex lg:max-h-[calc(100vh-158px)] ${
+          className={`min-h-0 flex-col lg:col-span-4 lg:flex lg:h-full ${
             mobilePane === "editor" ? "flex" : "hidden"
           }`}
         >
-          <CodeEditor files={files} onChange={setFiles} onRun={() => void run()} running={running} />
+          <Reveal variant="up" delay={60} className="flex min-h-0 flex-1 flex-col">
+            <CodeEditor key={challenge.id} files={files} onChange={setFiles} onRun={() => void run()} running={running} />
+          </Reveal>
         </div>
 
         {/* Preview + console */}
         <div
-          className={`min-h-0 flex-col gap-space-md lg:col-span-4 lg:flex lg:max-h-[calc(100vh-158px)] ${
+          className={`min-h-0 flex-col gap-space-md lg:col-span-4 lg:flex lg:h-full ${
             mobilePane === "preview" ? "flex" : "hidden"
           }`}
         >
-          <div className="flex min-h-0 flex-1 flex-col gap-space-md">
+          <Reveal variant="right" delay={110} className="flex min-h-0 flex-1 flex-col gap-space-md">
             <LivePreview
               html={files.html}
               css={files.css}
+              js={files.js}
               viewport={viewport}
               onViewportChange={setViewport}
               className="min-h-[300px]"
             />
             <TestConsole results={results} ms={elapsed} running={running} />
-          </div>
+          </Reveal>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-space-sm border-t border-surface-container-high bg-surface-container-lowest px-margin py-space-sm">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-space-sm border-t border-surface-container-high bg-surface-container-lowest px-margin py-space-sm">
         <div className="flex items-center gap-space-md text-body-sm text-on-surface-variant">
           <span className="flex items-center gap-1.5">
             <StatusDot tone="success" />
-            Lesson {module.order} of 5
+            Lesson {module.order} of {CURRICULUM.length}
           </span>
           <span className="hidden items-center gap-1.5 sm:flex">
             <Icon name="verified" className="text-[16px] text-secondary" />
@@ -429,13 +532,25 @@ export function Workspace() {
           {CURRICULUM.map((item, itemIndex) => (
             <span
               key={item.id}
-              className={`h-1.5 rounded-full transition-all ${
+              className={`h-1.5 rounded-full transition-all duration-300 ${
                 itemIndex <= overall ? "w-8 bg-primary" : "w-4 bg-surface-container-high"
               }`}
             />
           ))}
         </div>
       </div>
+
+      {celebratedModule && (
+        <BadgeCelebrationModal
+          module={celebratedModule}
+          hasNextChallenge={Boolean(nextChallenge)}
+          onContinue={() => {
+            setCelebratedModule(null);
+            navigate(nextChallenge ? `/workspace/${nextChallenge.challenge.id}` : "/dashboard");
+          }}
+          onDismiss={() => setCelebratedModule(null)}
+        />
+      )}
 
       {showToast && (
         <div className="fixed bottom-6 left-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 animate-fade-up">

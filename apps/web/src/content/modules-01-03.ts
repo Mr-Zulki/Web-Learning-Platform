@@ -1,19 +1,7 @@
-import { has, test } from "../lib/test-utils";
-import type { LessonModule } from "../lib/types";
+import { test } from "../lib/test-utils";
+import type { Challenge } from "../lib/types";
 
-export const module1: LessonModule = {
-  id: "html-structure",
-  label: "Module 01",
-  order: 1,
-  focus: "HTML CORE",
-  title: "HTML Structure & Boilerplate",
-  summary:
-    "Learn how browsers parse HTML documents, doctype declarations, head metadata, and essential semantic body structures.",
-  level: "Beginner",
-  minutes: 12,
-  xp: 150,
-  tags: ["<!DOCTYPE html>", "<head>", "<meta>"],
-  challenges: [
+export const htmlStructureChallenges: Challenge[] = [
     {
       id: "m1c1",
       title: "Document Skeleton",
@@ -201,22 +189,9 @@ h1 {
         }),
       ],
     },
-  ],
-};
+];
 
-export const module2: LessonModule = {
-  id: "text-semantics",
-  label: "Module 02",
-  order: 2,
-  focus: "CONTENT SEMANTICS",
-  title: "Text Tags, Typography & Lists",
-  summary:
-    "Structure content using semantic headings (h1-h6), paragraphs, blockquotes, ordered/unordered lists, and strong emphasis.",
-  level: "Beginner",
-  minutes: 15,
-  xp: 200,
-  tags: ["<h1>..<h6>", "<p>", "<ul> & <ol>"],
-  challenges: [
+export const textSemanticsChallenges: Challenge[] = [
     {
       id: "m2c1",
       title: "Typography Hierarchy",
@@ -367,10 +342,10 @@ code {
       },
       assertions: [
         test("paragraphs", "At least two paragraphs", (ctx) => ctx.count("p") >= 2),
-        test("strong", "Importance marked with <strong>", has("strong")),
-        test("em", "Emphasis marked with <em>", has("em")),
+        test("strong", "Importance marked with <strong>", (ctx) => ctx.count("strong") > 0),
+        test("em", "Emphasis marked with <em>", (ctx) => ctx.count("em") > 0),
         test("blockquote", "<blockquote> contains a <cite>", (ctx) => ctx.count("blockquote cite") > 0),
-        test("code", "Inline token marked with <code>", has("code")),
+        test("code", "Inline token marked with <code>", (ctx) => ctx.count("code") > 0),
       ],
     },
     {
@@ -525,22 +500,9 @@ dd {
         }),
       ],
     },
-  ],
-};
+];
 
-export const module3: LessonModule = {
-  id: "links-media",
-  label: "Module 03",
-  order: 3,
-  focus: "MEDIA & ANCHORS",
-  title: "Links, Navigation & Images",
-  summary:
-    "Connect the web with hyperlinks, internal anchors, responsive image embedding, alt text, and semantic figure captions.",
-  level: "Core",
-  minutes: 14,
-  xp: 150,
-  tags: ["<a href>", "<img alt>", 'target="_blank"'],
-  challenges: [
+export const linksMediaChallenges: Challenge[] = [
     {
       id: "m3c1",
       title: "Navigation & Anchor Rules",
@@ -799,5 +761,4 @@ figcaption {
         }),
       ],
     },
-  ],
-};
+];

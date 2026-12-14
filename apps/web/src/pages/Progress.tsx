@@ -14,16 +14,10 @@ import {
   overallStats,
   todayKey,
 } from "../lib/stats";
+import { BADGES } from "../lib/badges";
 import { Icon, Pill, ProgressBar, SectionLabel } from "../components/ui";
+import { ParallaxLayer, Reveal } from "../components/Reveal";
 import { SiteFooter, SiteHeader } from "../components/Chrome";
-
-const BADGES = [
-  { module: "html-structure", name: "HTML Architect", icon: "architecture" },
-  { module: "text-semantics", name: "Semantic Master", icon: "verified" },
-  { module: "links-media", name: "Speedy Coder", icon: "bolt" },
-  { module: "css-selectors", name: "CSS Stylist", icon: "palette" },
-  { module: "box-model", name: "Pixel Perfect", icon: "view_in_ar" },
-];
 
 function StatCard({
   label,
@@ -41,7 +35,7 @@ function StatCard({
   children?: ReactNode;
 }) {
   return (
-    <div className="group relative flex flex-col justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-xl shadow-metallic transition-shadow hover:shadow-metallic-hover">
+    <div className="group relative flex h-full flex-col justify-between overflow-hidden rounded-xl bg-surface-container-lowest p-space-xl shadow-metallic transition-all duration-200 hover:-translate-y-1 hover:shadow-metallic-hover">
       <div className="flex items-start justify-between">
         <div className="flex flex-col gap-1">
           <span className="font-jakarta text-label-pill uppercase tracking-wider text-outline">{label}</span>
@@ -91,10 +85,15 @@ export function Dashboard() {
       <main className="w-full flex-1 bg-surface">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-space-xl px-margin py-space-xl md:px-margin-desktop">
           {/* WELCOME */}
-          <div className="relative w-full overflow-hidden rounded-xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(61,82,160,0.08)]">
-            <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-secondary-fixed/50 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-20 right-1/3 h-80 w-80 rounded-full bg-primary-fixed/40 blur-3xl" />
-            <div className="relative z-10 flex flex-col justify-between gap-space-lg p-space-lg md:p-space-xl lg:flex-row lg:items-center">
+          <Reveal variant="scale">
+            <div className="relative w-full overflow-hidden rounded-xl bg-surface-container-lowest shadow-[0_4px_24px_rgba(61,82,160,0.08)]">
+              <ParallaxLayer speed={0.08} className="pointer-events-none absolute -right-24 -top-24">
+                <div className="h-96 w-96 rounded-full bg-secondary-fixed/50 blur-3xl" />
+              </ParallaxLayer>
+              <ParallaxLayer speed={-0.06} className="pointer-events-none absolute -bottom-20 right-1/3">
+                <div className="h-80 w-80 rounded-full bg-primary-fixed/40 blur-3xl" />
+              </ParallaxLayer>
+              <div className="relative z-10 flex flex-col justify-between gap-space-lg p-space-lg md:p-space-xl lg:flex-row lg:items-center">
               <div className="flex max-w-2xl flex-col gap-space-xs">
                 <div className="flex flex-wrap items-center gap-space-xs">
                   <Pill tone="secondary">Frontend Track</Pill>
@@ -109,7 +108,7 @@ export function Dashboard() {
                 <p className="text-body-lg text-on-surface-variant">
                   {stats.masteredModules >= CURRICULUM.length
                     ? "Every module is mastered. Your verified credential is ready to claim."
-                    : `You are ${stats.percent}% through the HTML & CSS Foundation track. Keep your velocity high!`}
+                    : `You are ${stats.percent}% through the HTML, CSS & JavaScript track. Keep your velocity high!`}
                 </p>
                 <div className="flex flex-wrap items-center gap-space-md pt-space-xs text-body-sm text-on-surface-variant">
                   <div className="flex items-center gap-1.5">
@@ -142,106 +141,116 @@ export function Dashboard() {
                 </div>
               </Link>
             </div>
-          </div>
+            </div>
+          </Reveal>
 
           {/* KPI CARDS */}
           <div className="grid grid-cols-1 gap-space-lg sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard
-              label="Total Progress"
-              value={`${stats.percent}%`}
-              footer={
-                <>
-                  <span className="text-on-surface-variant">Modules finished</span>
-                  <span className="font-semibold text-primary">
-                    {stats.masteredModules} of {CURRICULUM.length} lessons
-                  </span>
-                </>
-              }
-            >
-              <div className="relative h-12 w-12 shrink-0">
-                <svg className="h-12 w-12 -rotate-90" viewBox="0 0 44 44">
-                  <circle className="text-surface-container-high" cx="22" cy="22" fill="none" r="18" stroke="currentColor" strokeWidth="4" />
-                  <circle
-                    className="text-primary"
-                    cx="22"
-                    cy="22"
-                    fill="none"
-                    r="18"
-                    stroke="currentColor"
-                    strokeDasharray="113.09"
-                    strokeDashoffset={ringOffset}
-                    strokeLinecap="round"
-                    strokeWidth="4"
-                  />
-                </svg>
-                <div className="absolute inset-0 flex items-center justify-center font-label-code-sm font-bold text-primary">
-                  {stats.masteredModules}/{CURRICULUM.length}
-                </div>
-              </div>
-            </StatCard>
-
-            <StatCard
-              label="Challenges Solved"
-              value={`${stats.solvedChallenges}`}
-              suffix={`/ ${stats.totalChallenges}`}
-              icon={
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-secondary-fixed text-on-secondary-fixed">
-                  <Icon name="task_alt" className="text-[24px]" />
-                </div>
-              }
-              footer={
-                <div className="w-full">
-                  <ProgressBar value={(stats.solvedChallenges / stats.totalChallenges) * 100} tone="gradient" height="h-2" />
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-on-surface-variant">Assertions: {stats.percent}%</span>
-                    <span className="font-semibold text-secondary">
-                      {stats.totalChallenges - stats.solvedChallenges} left
+            <Reveal variant="pop" delay={0} className="h-full">
+              <StatCard
+                label="Total Progress"
+                value={`${stats.percent}%`}
+                footer={
+                  <>
+                    <span className="text-on-surface-variant">Modules finished</span>
+                    <span className="font-semibold text-primary">
+                      {stats.masteredModules} of {CURRICULUM.length} lessons
                     </span>
+                  </>
+                }
+              >
+                <div className="relative h-12 w-12 shrink-0">
+                  <svg className="h-12 w-12 -rotate-90" viewBox="0 0 44 44">
+                    <circle className="text-surface-container-high" cx="22" cy="22" fill="none" r="18" stroke="currentColor" strokeWidth="4" />
+                    <circle
+                      className="text-primary transition-[stroke-dashoffset] duration-700 ease-out"
+                      cx="22"
+                      cy="22"
+                      fill="none"
+                      r="18"
+                      stroke="currentColor"
+                      strokeDasharray="113.09"
+                      strokeDashoffset={ringOffset}
+                      strokeLinecap="round"
+                      strokeWidth="4"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex items-center justify-center font-label-code-sm font-bold text-primary">
+                    {stats.masteredModules}/{CURRICULUM.length}
                   </div>
                 </div>
-              }
-            />
+              </StatCard>
+            </Reveal>
 
-            <StatCard
-              label="Current Streak"
-              value={`${streak} ${streak === 1 ? "Day" : "Days"}`}
-              icon={
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-container-high text-[22px]">
-                  🔥
-                </div>
-              }
-              footer={
-                <>
-                  <span className="text-on-surface-variant">Personal Best</span>
-                  <div className="flex items-center gap-1 font-semibold text-on-surface">
-                    <span>{best} Days</span>
-                    <Icon name="military_tech" className="text-[16px] text-secondary" />
+            <Reveal variant="pop" delay={65} className="h-full">
+              <StatCard
+                label="Challenges Solved"
+                value={`${stats.solvedChallenges}`}
+                suffix={`/ ${stats.totalChallenges}`}
+                icon={
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-secondary-fixed text-on-secondary-fixed">
+                    <Icon name="task_alt" className="text-[24px]" />
                   </div>
-                </>
-              }
-            />
+                }
+                footer={
+                  <div className="w-full">
+                    <ProgressBar value={(stats.solvedChallenges / stats.totalChallenges) * 100} tone="gradient" height="h-2" />
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="text-on-surface-variant">Assertions: {stats.percent}%</span>
+                      <span className="font-semibold text-secondary">
+                        {stats.totalChallenges - stats.solvedChallenges} left
+                      </span>
+                    </div>
+                  </div>
+                }
+              />
+            </Reveal>
 
-            <StatCard
-              label="Time in Workspace"
-              value={hours}
-              suffix="Hours"
-              icon={
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-fixed text-on-primary-fixed">
-                  <Icon name="terminal" className="text-[24px]" />
-                </div>
-              }
-              footer={
-                <>
-                  <span className="text-on-surface-variant">Active IDE runs today</span>
-                  <span className="font-semibold text-primary">{runsToday} runs</span>
-                </>
-              }
-            />
+            <Reveal variant="pop" delay={130} className="h-full">
+              <StatCard
+                label="Current Streak"
+                value={`${streak} ${streak === 1 ? "Day" : "Days"}`}
+                icon={
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-container-high text-[22px]">
+                    🔥
+                  </div>
+                }
+                footer={
+                  <>
+                    <span className="text-on-surface-variant">Personal Best</span>
+                    <div className="flex items-center gap-1 font-semibold text-on-surface">
+                      <span>{best} Days</span>
+                      <Icon name="military_tech" className="text-[16px] text-secondary" />
+                    </div>
+                  </>
+                }
+              />
+            </Reveal>
+
+            <Reveal variant="pop" delay={195} className="h-full">
+              <StatCard
+                label="Time in Workspace"
+                value={hours}
+                suffix="Hours"
+                icon={
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-fixed text-on-primary-fixed">
+                    <Icon name="terminal" className="text-[24px]" />
+                  </div>
+                }
+                footer={
+                  <>
+                    <span className="text-on-surface-variant">Active IDE runs today</span>
+                    <span className="font-semibold text-primary">{runsToday} runs</span>
+                  </>
+                }
+              />
+            </Reveal>
           </div>
 
           {/* ACTIVE CHALLENGE + MENTOR */}
           <div className="grid grid-cols-1 gap-space-lg lg:grid-cols-12">
-            <div className="flex flex-col justify-between gap-space-lg rounded-xl bg-surface-container-lowest p-space-lg shadow-[0_4px_24px_rgba(61,82,160,0.08)] md:p-space-xl lg:col-span-7">
+            <Reveal variant="left" className="h-full lg:col-span-7">
+              <div className="flex h-full flex-col justify-between gap-space-lg rounded-xl bg-surface-container-lowest p-space-lg shadow-[0_4px_24px_rgba(61,82,160,0.08)] transition-shadow duration-200 hover:shadow-metallic-hover md:p-space-xl">
               <div>
                 <div className="mb-space-sm flex flex-wrap items-center justify-between gap-space-sm">
                   <div className="flex items-center gap-space-xs">
@@ -292,68 +301,74 @@ export function Dashboard() {
                 </div>
                 <Link
                   to={`/workspace/${next.challenge.id}`}
-                  className="flex w-full items-center justify-center gap-space-xs rounded-lg bg-primary px-space-lg py-space-sm font-jakarta text-title-md text-on-primary shadow-md transition-all hover:bg-secondary sm:w-auto"
+                  className="flex w-full items-center justify-center gap-space-xs rounded-lg bg-primary px-space-lg py-space-sm font-jakarta text-title-md text-on-primary shadow-md transition-all duration-150 hover:-translate-y-0.5 hover:bg-secondary active:scale-[0.98] sm:w-auto"
                 >
                   <Icon name="code_blocks" className="text-[20px]" />
                   <span>Resume in Live Editor</span>
                 </Link>
               </div>
-            </div>
-
-            <div className="flex flex-col gap-space-md lg:col-span-5">
-              <div className="flex flex-col justify-between rounded-xl bg-surface-container-high/60 p-space-lg shadow-sm">
-                <div className="flex items-start gap-space-md">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary font-jakarta text-body-md font-bold text-white">
-                    AM
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-jakarta text-title-md text-on-surface">Alex Mercer</span>
-                    <span className="text-body-sm text-on-surface-variant">Frontend Architect • Track Mentor</span>
-                    <p className="mt-2 rounded-lg bg-surface-container-lowest/80 p-space-sm text-body-sm text-on-surface">
-                      “Keep specificity scores low! Whenever chaining classes like{" "}
-                      <code className="rounded bg-surface-container px-1 font-mono text-[11px]">.card.is-active</code>,
-                      double-check that you aren't fighting element tags.”
-                    </p>
-                  </div>
-                </div>
               </div>
+            </Reveal>
 
-              <div className="flex flex-1 flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-sm">
-                <div>
-                  <div className="mb-space-sm flex items-center justify-between">
-                    <span className="font-jakarta text-label-pill uppercase text-outline">Quick Cheatsheet</span>
-                    <Icon name="bookmark" className="text-[18px] text-outline" />
+            <div className="flex h-full flex-col gap-space-md lg:col-span-5">
+              <Reveal variant="right" delay={60}>
+                <div className="flex flex-col justify-between rounded-xl bg-surface-container-high/60 p-space-lg shadow-sm">
+                  <div className="flex items-start gap-space-md">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary font-jakarta text-body-md font-bold text-white">
+                      AM
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="font-jakarta text-title-md text-on-surface">Alex Mercer</span>
+                      <span className="text-body-sm text-on-surface-variant">Frontend Architect • Track Mentor</span>
+                      <p className="mt-2 rounded-lg bg-surface-container-lowest/80 p-space-sm text-body-sm text-on-surface">
+                        “Keep specificity scores low! Whenever chaining classes like{" "}
+                        <code className="rounded bg-surface-container px-1 font-mono text-[11px]">.card.is-active</code>,
+                        double-check that you aren't fighting element tags.”
+                      </p>
+                    </div>
                   </div>
-                  <h3 className="mb-space-sm font-jakarta text-title-md text-on-surface">CSS Specificity Cheat</h3>
-                  <ul className="space-y-2 text-body-sm text-on-surface-variant">
-                    {[
-                      { rule: "Element (h1, div)", score: "0, 0, 1", tone: "text-primary" },
-                      { rule: "Class / Attribute (.btn)", score: "0, 1, 0", tone: "text-secondary" },
-                      { rule: "ID Selector (#main-nav)", score: "1, 0, 0", tone: "text-on-surface" },
-                    ].map((row) => (
-                      <li key={row.rule} className="flex items-center justify-between rounded bg-surface-container-low p-2">
-                        <span>{row.rule}</span>
-                        <span className={`font-label-code-sm font-semibold ${row.tone}`}>{row.score}</span>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
-                <div className="flex items-center justify-between pt-space-md text-body-sm text-secondary">
-                  <Link to="/roadmap" className="flex items-center gap-1 font-semibold hover:underline">
-                    <span>View full reference docs</span>
-                    <Icon name="open_in_new" className="text-[16px]" />
-                  </Link>
+              </Reveal>
+
+              <Reveal variant="up" delay={120} className="flex flex-1 flex-col">
+                <div className="flex flex-1 flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-sm">
+                  <div>
+                    <div className="mb-space-sm flex items-center justify-between">
+                      <span className="font-jakarta text-label-pill uppercase text-outline">Quick Cheatsheet</span>
+                      <Icon name="bookmark" className="text-[18px] text-outline" />
+                    </div>
+                    <h3 className="mb-space-sm font-jakarta text-title-md text-on-surface">CSS Specificity Cheat</h3>
+                    <ul className="space-y-2 text-body-sm text-on-surface-variant">
+                      {[
+                        { rule: "Element (h1, div)", score: "0, 0, 1", tone: "text-primary" },
+                        { rule: "Class / Attribute (.btn)", score: "0, 1, 0", tone: "text-secondary" },
+                        { rule: "ID Selector (#main-nav)", score: "1, 0, 0", tone: "text-on-surface" },
+                      ].map((row) => (
+                        <li key={row.rule} className="flex items-center justify-between rounded bg-surface-container-low p-2">
+                          <span>{row.rule}</span>
+                          <span className={`font-label-code-sm font-semibold ${row.tone}`}>{row.score}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="flex items-center justify-between pt-space-md text-body-sm text-secondary">
+                    <Link to="/roadmap" className="flex items-center gap-1 font-semibold hover:underline">
+                      <span>View full reference docs</span>
+                      <Icon name="open_in_new" className="text-[16px]" />
+                    </Link>
+                  </div>
                 </div>
-              </div>
+              </Reveal>
             </div>
           </div>
 
           {/* CURRICULUM TABLE */}
-          <div className="rounded-xl bg-surface-container-lowest p-space-lg shadow-[0_4px_24px_rgba(61,82,160,0.08)] md:p-space-xl">
+          <Reveal variant="up">
+            <div className="rounded-xl bg-surface-container-lowest p-space-lg shadow-[0_4px_24px_rgba(61,82,160,0.08)] md:p-space-xl">
             <div className="mb-space-lg flex flex-col justify-between gap-space-sm sm:flex-row sm:items-center">
               <div>
                 <h2 className="font-jakarta text-headline-md text-on-surface">Curriculum Roadmap Status</h2>
-                <p className="text-body-md text-on-surface-variant">HTML &amp; CSS Foundations: 5 Core Modules</p>
+                <p className="text-body-md text-on-surface-variant">HTML, CSS &amp; JavaScript Foundations: {CURRICULUM.length} Core Modules</p>
               </div>
               <div className="flex items-center gap-space-xs text-body-sm text-outline">
                 <Icon name="info" className="text-[18px]" />
@@ -374,97 +389,114 @@ export function Dashboard() {
                   </tr>
                 </thead>
                 <tbody className="text-body-md text-on-surface">
-                  {CURRICULUM.map((module) => {
+                  {CURRICULUM.map((module, rowIndex) => {
                     const moduleStats = moduleProgress(progress, module);
                     const complete = isModuleComplete(progress, module);
                     const unlocked = isModuleUnlocked(progress, module);
                     const active = !complete && unlocked;
                     const lastChallenge = module.challenges[module.challenges.length - 1];
                     const completedAt = progress.completed[lastChallenge.id];
+                    const cellTone = unlocked ? "transition-colors" : "transition-colors opacity-60";
+                    const rowDelay = rowIndex < 3 ? rowIndex * 50 : 0;
 
                     return (
                       <tr
                         key={module.id}
-                        className={`transition-colors ${
+                        className={
                           active ? "bg-primary-fixed/20 hover:bg-primary-fixed/30" : "hover:bg-surface-container-low/50"
-                        } ${unlocked ? "" : "opacity-60"}`}
+                        }
                       >
-                        <td className="px-space-lg py-space-lg">
-                          <div className="flex items-center gap-space-md">
-                            <div
-                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-label-code-sm font-semibold ${
-                                active ? "bg-primary text-on-primary" : "bg-surface-container-high text-primary"
-                              }`}
-                            >
-                              {`0${module.order}`}
-                            </div>
-                            <div>
-                              <span className={`block font-jakarta text-title-md ${active ? "text-primary" : ""}`}>
-                                {module.title}
-                              </span>
-                              <span className="text-body-sm text-on-surface-variant">{module.summary.slice(0, 62)}…</span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-space-md py-space-lg">
-                          {complete ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-container-high px-space-md py-1 font-jakarta text-label-pill uppercase text-primary">
-                              <Icon name="check_circle" className="text-[16px]" /> Completed
-                            </span>
-                          ) : active ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary-fixed px-space-md py-1 font-jakarta text-label-pill uppercase text-on-secondary-fixed">
-                              <span className="h-2 w-2 rounded-full bg-secondary" /> Active
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-container-high px-space-md py-1 font-jakarta text-label-pill uppercase text-outline">
-                              <Icon name="lock" className="text-[16px]" /> Locked
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-space-md py-space-lg">
-                          <div className="flex items-center gap-space-sm">
-                            <span className={`font-bold ${active ? "text-primary" : complete ? "text-on-surface" : "text-outline"}`}>
-                              {moduleStats.percent}%
-                            </span>
-                            <div className="h-2 w-20 overflow-hidden rounded-full bg-surface-container-high">
+                        <td className={`px-space-lg py-space-lg ${cellTone}`}>
+                          <Reveal variant="pop" delay={rowDelay}>
+                            <div className="flex items-center gap-space-md">
                               <div
-                                className={`h-full rounded-full ${active ? "bg-secondary" : "bg-primary"}`}
-                                style={{ width: `${moduleStats.percent}%` }}
-                              />
+                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-label-code-sm font-semibold ${
+                                  active ? "bg-primary text-on-primary" : "bg-surface-container-high text-primary"
+                                }`}
+                              >
+                                {`0${module.order}`}
+                              </div>
+                              <div>
+                                <span className={`block font-jakarta text-title-md ${active ? "text-primary" : ""}`}>
+                                  {module.title}
+                                </span>
+                                <span className="text-body-sm text-on-surface-variant">{module.summary.slice(0, 62)}…</span>
+                              </div>
                             </div>
-                          </div>
+                          </Reveal>
                         </td>
-                        <td className="px-space-md py-space-lg">
-                          <span
-                            className={`font-label-code-sm ${
-                              active ? "font-semibold text-secondary" : complete ? "text-on-surface-variant" : "text-outline"
-                            }`}
-                          >
-                            {moduleStats.passed} / {moduleStats.total}
-                          </span>
+                        <td className={`px-space-md py-space-lg ${cellTone}`}>
+                          <Reveal variant="pop" delay={rowDelay + 30}>
+                            {complete ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-container-high px-space-md py-1 font-jakarta text-label-pill uppercase text-primary">
+                                <Icon name="check_circle" className="text-[16px]" /> Completed
+                              </span>
+                            ) : active ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary-fixed px-space-md py-1 font-jakarta text-label-pill uppercase text-on-secondary-fixed">
+                                <span className="h-2 w-2 rounded-full bg-secondary" /> Active
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-container-high px-space-md py-1 font-jakarta text-label-pill uppercase text-outline">
+                                <Icon name="lock" className="text-[16px]" /> Locked
+                              </span>
+                            )}
+                          </Reveal>
                         </td>
-                        <td className="px-space-md py-space-lg text-body-sm text-on-surface-variant">
-                          {completedAt
-                            ? new Date(completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
-                            : active
-                              ? "In Progress"
-                              : `Unlocks after Module ${module.order - 1}`}
+                        <td className={`px-space-md py-space-lg ${cellTone}`}>
+                          <Reveal variant="pop" delay={rowDelay + 60}>
+                            <div className="flex items-center gap-space-sm">
+                              <span className={`font-bold ${active ? "text-primary" : complete ? "text-on-surface" : "text-outline"}`}>
+                                {moduleStats.percent}%
+                              </span>
+                              <div className="h-2 w-20 overflow-hidden rounded-full bg-surface-container-high">
+                                <div
+                                  className={`cc-bar-grow h-full rounded-full ${active ? "bg-secondary" : "bg-primary"}`}
+                                  style={{
+                                    width: `${moduleStats.percent}%`,
+                                    transitionDelay: `${120 + rowIndex * 45}ms`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          </Reveal>
                         </td>
-                        <td className="px-space-lg py-space-lg text-right">
-                          {unlocked ? (
-                            <Link
-                              to={`/workspace/${active ? next.challenge.id : module.challenges[0].id}`}
-                              className={`inline-flex rounded-lg px-space-md py-1.5 font-jakarta text-body-sm transition-colors ${
-                                active
-                                  ? "bg-primary px-space-lg text-on-primary shadow-sm hover:bg-secondary"
-                                  : "text-primary hover:bg-surface-container-high"
+                        <td className={`px-space-md py-space-lg ${cellTone}`}>
+                          <Reveal variant="pop" delay={rowDelay + 75}>
+                            <span
+                              className={`font-label-code-sm ${
+                                active ? "font-semibold text-secondary" : complete ? "text-on-surface-variant" : "text-outline"
                               }`}
                             >
-                              {active ? "Resume" : "Review"}
-                            </Link>
-                          ) : (
-                            <Icon name="lock" className="text-[20px] text-outline" />
-                          )}
+                              {moduleStats.passed} / {moduleStats.total}
+                            </span>
+                          </Reveal>
+                        </td>
+                        <td className={`px-space-md py-space-lg text-body-sm text-on-surface-variant ${cellTone}`}>
+                          <Reveal variant="pop" delay={rowDelay + 90}>
+                            {completedAt
+                              ? new Date(completedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+                              : active
+                                ? "In Progress"
+                                : `Unlocks after Module ${module.order - 1}`}
+                          </Reveal>
+                        </td>
+                        <td className={`px-space-lg py-space-lg text-right ${cellTone}`}>
+                          <Reveal variant="pop" delay={rowDelay + 105}>
+                            {unlocked ? (
+                              <Link
+                                to={`/workspace/${active ? next.challenge.id : module.challenges[0].id}`}
+                                className={`inline-flex rounded-lg px-space-md py-1.5 font-jakarta text-body-sm transition-all duration-150 active:scale-[0.98] ${
+                                  active
+                                    ? "bg-primary px-space-lg text-on-primary shadow-sm hover:bg-secondary"
+                                    : "text-primary hover:bg-surface-container-high"
+                                }`}
+                              >
+                                {active ? "Resume" : "Review"}
+                              </Link>
+                            ) : (
+                              <Icon name="lock" className="text-[20px] text-outline" />
+                            )}
+                          </Reveal>
                         </td>
                       </tr>
                     );
@@ -472,11 +504,13 @@ export function Dashboard() {
                 </tbody>
               </table>
             </div>
-          </div>
+            </div>
+          </Reveal>
 
           {/* ACHIEVEMENTS + ACTIVITY */}
           <div className="grid grid-cols-1 gap-space-lg lg:grid-cols-12">
-            <div className="flex flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-[0_4px_24px_rgba(61,82,160,0.08)] md:p-space-xl lg:col-span-7">
+            <Reveal variant="up" className="lg:col-span-7">
+              <div className="flex h-full flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-[0_4px_24px_rgba(61,82,160,0.08)] md:p-space-xl">
               <div>
                 <div className="mb-space-md flex items-center justify-between">
                   <div>
@@ -495,55 +529,65 @@ export function Dashboard() {
                     const earned = module ? isModuleComplete(progress, module) : false;
                     const moduleStats = module ? moduleProgress(progress, module) : null;
                     return (
-                      <div
-                        key={badge.name}
-                        className={`flex flex-col items-center rounded-xl p-space-lg text-center transition-colors ${
-                          earned ? "bg-surface-container-low hover:bg-surface-container" : "bg-surface-container-high/30"
-                        }`}
-                      >
+                      <Reveal key={badge.name} variant="badge" delay={(index % 3) * 55} className="h-full">
                         <div
-                          className={`mb-space-sm flex h-14 w-14 items-center justify-center rounded-2xl shadow-md transition-transform ${
+                          className={`group flex h-full flex-col items-center rounded-xl p-space-lg text-center transition-all duration-200 hover:-translate-y-1 hover:shadow-metallic ${
                             earned
-                              ? "bg-gradient-to-tr from-primary to-secondary text-on-primary group-hover:scale-105"
-                              : "bg-surface-container-highest text-secondary"
+                              ? "bg-surface-container-low ring-1 ring-primary/10 hover:bg-surface-container hover:ring-primary/25"
+                              : "bg-surface-container-high/30"
                           }`}
                         >
-                          <Icon name={badge.icon} className="text-[28px]" />
-                        </div>
-                        <span className={`font-jakarta text-title-md ${earned ? "text-on-surface" : "text-outline"}`}>
-                          {badge.name}
-                        </span>
-                        {earned ? (
-                          <span className="mt-space-sm rounded-full bg-secondary-fixed px-space-sm py-0.5 font-jakarta text-label-pill font-bold uppercase text-on-secondary-fixed">
-                            Unlocked
+                          <div
+                            className={`mb-space-sm flex h-14 w-14 items-center justify-center rounded-2xl shadow-md transition-transform duration-200 group-hover:scale-105 ${
+                              earned
+                                ? "cc-badge-shine bg-gradient-to-tr from-primary to-secondary text-on-primary group-hover:scale-110 group-hover:-rotate-3"
+                                : "bg-surface-container-highest text-secondary"
+                            }`}
+                          >
+                            <Icon name={badge.icon} className="text-[28px]" />
+                          </div>
+                          <span className={`font-jakarta text-title-md ${earned ? "text-on-surface" : "text-outline"}`}>
+                            {badge.name}
                           </span>
-                        ) : (
-                          <>
-                            <div className="mt-space-sm h-1.5 w-24 overflow-hidden rounded-full bg-surface-container-highest">
-                              <div className="h-full bg-secondary" style={{ width: `${moduleStats?.percent ?? 0}%` }} />
-                            </div>
-                            <span className="mt-1.5 font-jakarta text-label-pill font-bold uppercase text-secondary">
-                              {moduleStats?.percent ?? 0}% complete
+                          {earned ? (
+                            <span className="mt-space-sm rounded-full bg-secondary-fixed px-space-sm py-0.5 font-jakarta text-label-pill font-bold uppercase text-on-secondary-fixed">
+                              Unlocked
                             </span>
-                          </>
-                        )}
-                        <span className="sr-only">Badge {index + 1}</span>
-                      </div>
+                          ) : (
+                            <>
+                              <div className="mt-space-sm h-1.5 w-24 overflow-hidden rounded-full bg-surface-container-highest">
+                                <div
+                                  className="cc-bar-grow h-full bg-secondary"
+                                  style={{ width: `${moduleStats?.percent ?? 0}%` }}
+                                />
+                              </div>
+                              <span className="mt-1.5 font-jakarta text-label-pill font-bold uppercase text-secondary">
+                                {moduleStats?.percent ?? 0}% complete
+                              </span>
+                            </>
+                          )}
+                          <span className="sr-only">Badge {index + 1}</span>
+                        </div>
+                      </Reveal>
                     );
                   })}
 
-                  <div className="flex flex-col items-center justify-center rounded-xl bg-surface-container-low/50 p-space-lg text-center">
-                    <Icon name="workspace_premium" className="mb-1.5 text-[32px] text-outline" />
-                    <span className="font-jakarta text-title-md text-on-surface-variant">Track Diploma</span>
-                    <span className="mt-space-sm font-jakarta text-label-pill font-semibold uppercase text-outline">
-                      {stats.percent >= 100 ? "Ready to claim" : `Unlocks at 100%`}
-                    </span>
-                  </div>
+                  <Reveal variant="pop" delay={60} className="h-full">
+                    <div className="flex h-full flex-col items-center justify-center rounded-xl bg-surface-container-low/50 p-space-lg text-center transition-all duration-200 hover:-translate-y-0.5 hover:bg-surface-container-low">
+                      <Icon name="workspace_premium" className="mb-1.5 text-[32px] text-outline" />
+                      <span className="font-jakarta text-title-md text-on-surface-variant">Track Diploma</span>
+                      <span className="mt-space-sm font-jakarta text-label-pill font-semibold uppercase text-outline">
+                        {stats.percent >= 100 ? "Ready to claim" : `Unlocks at 100%`}
+                      </span>
+                    </div>
+                  </Reveal>
                 </div>
               </div>
-            </div>
+              </div>
+            </Reveal>
 
-            <div className="flex flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-[0_4px_24px_rgba(61,82,160,0.08)] md:p-space-xl lg:col-span-5">
+            <Reveal variant="right" delay={80} className="h-full lg:col-span-5">
+              <div className="flex h-full flex-col justify-between rounded-xl bg-surface-container-lowest p-space-lg shadow-[0_4px_24px_rgba(61,82,160,0.08)] md:p-space-xl">
               <div>
                 <div className="mb-space-sm flex items-center justify-between">
                   <h2 className="font-jakarta text-headline-md text-on-surface">Coding Activity</h2>
@@ -553,7 +597,8 @@ export function Dashboard() {
                   Daily test runs recorded by the in-browser compiler.
                 </p>
 
-                <div className="flex flex-col gap-2 rounded-xl bg-surface-container-low p-space-md">
+                <Reveal variant="scale" delay={80}>
+                  <div className="flex flex-col gap-2 rounded-xl bg-surface-container-low p-space-md">
                   <div className="flex items-center justify-between px-1 text-body-sm text-on-surface-variant">
                     <span>Mon</span>
                     <span>Wed</span>
@@ -565,7 +610,7 @@ export function Dashboard() {
                       <div
                         key={day.key}
                         title={`${day.key}: ${day.count} run${day.count === 1 ? "" : "s"}`}
-                        className={`h-8 rounded transition-colors ${
+                        className={`h-8 rounded transition-all duration-150 hover:scale-105 ${
                           day.key === todayKey()
                             ? "relative bg-primary ring-2 ring-primary ring-offset-2 ring-offset-surface-container-low"
                             : heatTone(day.count)
@@ -584,6 +629,7 @@ export function Dashboard() {
                     <span>High activity</span>
                   </div>
                 </div>
+                </Reveal>
               </div>
 
               <div className="mt-space-md flex items-center justify-between border-t-0 pt-space-md text-body-sm">
@@ -595,11 +641,13 @@ export function Dashboard() {
                   {streak >= 3 ? "Consistent" : "Warming up"}
                 </span>
               </div>
-            </div>
+              </div>
+            </Reveal>
           </div>
 
           {/* HELP BAR */}
-          <div className="flex flex-col items-center justify-between gap-space-md rounded-xl bg-surface-container-high/40 p-space-md md:flex-row md:p-space-lg">
+          <Reveal variant="up">
+            <div className="flex flex-col items-center justify-between gap-space-md rounded-xl bg-surface-container-high/40 p-space-md md:flex-row md:p-space-lg">
             <div className="flex items-center gap-space-md">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary-fixed text-on-secondary-fixed">
                 <Icon name="lightbulb" className="text-[22px]" />
@@ -616,18 +664,19 @@ export function Dashboard() {
             <div className="flex w-full items-center gap-space-sm md:w-auto">
               <Link
                 to={`/workspace/${next.challenge.id}`}
-                className="w-full rounded-lg bg-surface-container-lowest px-space-md py-space-sm text-center font-jakarta text-title-md text-primary shadow-sm transition-colors hover:bg-surface-container-high md:w-auto"
+                className="w-full rounded-lg bg-surface-container-lowest px-space-md py-space-sm text-center font-jakarta text-title-md text-primary shadow-sm transition-all duration-150 hover:bg-surface-container-high active:scale-[0.98] md:w-auto"
               >
                 Open Workspace
               </Link>
               <Link
                 to="/pricing"
-                className="w-full rounded-lg bg-primary px-space-md py-space-sm text-center font-jakarta text-title-md text-on-primary shadow-sm transition-colors hover:bg-secondary md:w-auto"
+                className="w-full rounded-lg bg-primary px-space-md py-space-sm text-center font-jakarta text-title-md text-on-primary shadow-sm transition-all duration-150 hover:bg-secondary active:scale-[0.98] md:w-auto"
               >
                 Plans
               </Link>
             </div>
-          </div>
+            </div>
+          </Reveal>
         </div>
       </main>
       <SiteFooter />
@@ -664,32 +713,36 @@ export function Roadmap() {
 
           <div className="grid grid-cols-1 gap-space-xl lg:grid-cols-12">
             <div className="lg:col-span-8">
-              <h1 className="font-jakarta text-[30px] font-extrabold leading-[40px] tracking-[-0.025em] text-primary md:text-[40px] md:leading-[50px]">
-                Web Development Learning Roadmap
-              </h1>
-              <p className="mt-space-sm max-w-xl text-body-md text-on-surface-variant">
-                Master HTML5 &amp; CSS3 step-by-step with interactive coding challenges, live rendered workspaces, and
-                automated verification.
-              </p>
+              <Reveal variant="up">
+                <h1 className="font-jakarta text-[30px] font-extrabold leading-[40px] tracking-[-0.025em] text-primary md:text-[40px] md:leading-[50px]">
+                  Web Development Learning Roadmap
+                </h1>
+                <p className="mt-space-sm max-w-xl text-body-md text-on-surface-variant">
+                  Master HTML5 &amp; CSS3 step-by-step with interactive coding challenges, live rendered workspaces, and
+                  automated verification.
+                </p>
+              </Reveal>
 
               {/* Overall status (mobile placement) */}
-              <div className="mt-space-lg rounded-xl bg-surface-container-lowest p-space-lg shadow-metallic lg:hidden">
-                <div className="flex items-center justify-between">
-                  <span className="font-jakarta text-label-pill uppercase tracking-wider text-outline">
-                    Overall track status
-                  </span>
-                  <span className="font-label-code-sm font-semibold text-primary">{stats.modulePercent}% Complete</span>
+              <Reveal variant="scale" delay={50} className="lg:hidden">
+                <div className="mt-space-lg rounded-xl bg-surface-container-lowest p-space-lg shadow-metallic">
+                  <div className="flex items-center justify-between">
+                    <span className="font-jakarta text-label-pill uppercase tracking-wider text-outline">
+                      Overall track status
+                    </span>
+                    <span className="font-label-code-sm font-semibold text-primary">{stats.modulePercent}% Complete</span>
+                  </div>
+                  <p className="mt-1 font-jakarta text-headline-sm text-on-surface">
+                    {stats.masteredModules} of {CURRICULUM.length} Lessons Mastered
+                  </p>
+                  <ProgressBar value={stats.modulePercent} className="mt-3" tone="gradient" height="h-2" />
                 </div>
-                <p className="mt-1 font-jakarta text-headline-sm text-on-surface">
-                  {stats.masteredModules} of {CURRICULUM.length} Lessons Mastered
-                </p>
-                <ProgressBar value={stats.modulePercent} className="mt-3" tone="gradient" height="h-2" />
-              </div>
+              </Reveal>
 
               <div className="relative mt-space-lg">
                 <div className="absolute bottom-6 left-[7px] top-6 w-px border-l border-dashed border-outline-variant/70 md:left-[15px]" />
                 <div className="flex flex-col gap-space-md">
-                  {CURRICULUM.map((module) => {
+                  {CURRICULUM.map((module, index) => {
                     const moduleStats = moduleProgress(progress, module);
                     const complete = isModuleComplete(progress, module);
                     const unlocked = isModuleUnlocked(progress, module);
@@ -699,9 +752,10 @@ export function Roadmap() {
                       module.challenges[0];
 
                     return (
-                      <div key={module.id} className="relative pl-8 md:pl-12">
+                      <Reveal key={module.id} variant={isActive ? "pop" : "up"} delay={index < 3 ? index * 70 : 40}>
+                        <div className="relative pl-8 md:pl-12">
                         <span
-                          className={`absolute left-0 top-5 flex h-4 w-4 items-center justify-center rounded-full md:h-8 md:w-8 ${
+                          className={`absolute left-0 top-5 flex h-4 w-4 items-center justify-center rounded-full transition-transform duration-200 md:h-8 md:w-8 ${
                             complete
                               ? "bg-surface-container-lowest text-primary ring-1 ring-primary/20"
                               : isActive
@@ -716,7 +770,9 @@ export function Roadmap() {
                         </span>
 
                         <div
-                          className={`rounded-xl p-space-lg transition-shadow ${
+                          className={`rounded-xl p-space-lg transition-all duration-200 ${
+                            unlocked ? "hover:-translate-y-0.5 hover:shadow-metallic-hover" : ""
+                          } ${
                             isActive
                               ? "bg-surface-container-lowest shadow-metallic ring-1 ring-secondary/30"
                               : complete
@@ -777,19 +833,19 @@ export function Roadmap() {
                                 {module.challenges.map((challenge) => (
                                   <div
                                     key={challenge.id}
-                                    className={`h-1.5 flex-1 rounded-full ${
+                                    className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
                                       isChallengeMastered(progress, challenge) ? "bg-primary" : "bg-surface-container-high"
                                     }`}
                                   />
                                 ))}
                               </div>
                               <div className="mt-2 flex justify-between font-label-code-sm text-[10.5px] text-on-surface-variant">
-                                <span>1. Selector basics</span>
+                                <span>{module.challenges[0].title}</span>
                                 <span className="font-semibold text-secondary">
                                   {module.challenges.filter((challenge) => isChallengeMastered(progress, challenge)).length + 1}.{" "}
                                   {firstUnfinished.title} · Current
                                 </span>
-                                <span>{module.challenges.length}. Final boss</span>
+                                <span>{module.challenges[module.challenges.length - 1].title}</span>
                               </div>
                             </div>
                           )}
@@ -799,14 +855,14 @@ export function Roadmap() {
                               {complete ? (
                                 <Link
                                   to={`/workspace/${module.challenges[0].id}`}
-                                  className="flex items-center gap-1.5 rounded-lg bg-surface-container-high px-space-md py-2 font-jakarta text-body-sm font-semibold text-primary transition-colors hover:bg-surface-variant"
+                                  className="flex items-center gap-1.5 rounded-lg bg-surface-container-high px-space-md py-2 font-jakarta text-body-sm font-semibold text-primary transition-all duration-150 hover:bg-surface-variant active:scale-[0.98]"
                                 >
                                   <Icon name="history" className="text-[16px]" /> Review Lesson
                                 </Link>
                               ) : unlocked ? (
                                 <Link
                                   to={`/workspace/${firstUnfinished.id}`}
-                                  className="primary-cta flex items-center gap-1.5 rounded-lg px-space-md py-2 font-jakarta text-body-sm font-semibold text-on-primary"
+                                  className="primary-cta flex items-center gap-1.5 rounded-lg px-space-md py-2 font-jakarta text-body-sm font-semibold text-on-primary transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]"
                                 >
                                   Resume Workspace (Challenge {module.challenges.indexOf(firstUnfinished) + 1}/{module.challenges.length})
                                   <Icon name="arrow_forward" className="text-[16px]" />
@@ -824,13 +880,15 @@ export function Roadmap() {
                             )}
                           </div>
                         </div>
-                      </div>
+                        </div>
+                      </Reveal>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="mt-space-lg flex flex-col items-center justify-between gap-space-md rounded-xl bg-surface-container-lowest p-space-md shadow-sm md:flex-row md:p-space-lg">
+              <Reveal variant="scale">
+                <div className="mt-space-lg flex flex-col items-center justify-between gap-space-md rounded-xl bg-surface-container-lowest p-space-md shadow-sm md:flex-row md:p-space-lg">
                 <div className="flex items-center gap-space-md">
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-fixed text-primary">
                     <Icon name="code_blocks" className="text-[22px]" />
@@ -846,16 +904,18 @@ export function Roadmap() {
                 </div>
                 <Link
                   to={`/workspace/${next.challenge.id}`}
-                  className="w-full rounded-lg bg-primary px-space-lg py-2.5 text-center font-jakarta text-title-md font-semibold text-on-primary shadow-md transition-colors hover:bg-secondary md:w-auto"
+                  className="w-full rounded-lg bg-primary px-space-lg py-2.5 text-center font-jakarta text-title-md font-semibold text-on-primary shadow-md transition-all duration-150 hover:-translate-y-0.5 hover:bg-secondary active:scale-[0.98] md:w-auto"
                 >
                   Open Workspace IDE
                 </Link>
-              </div>
+                </div>
+              </Reveal>
             </div>
 
             {/* RIGHT RAIL */}
             <div className="flex flex-col gap-space-lg lg:col-span-4">
-              <div className="rounded-xl bg-surface-container-lowest p-space-lg shadow-metallic">
+              <Reveal variant="right">
+                <div className="rounded-xl bg-surface-container-lowest p-space-lg shadow-metallic">
                 <div className="flex items-center justify-between">
                   <span className="font-jakarta text-label-pill uppercase tracking-wider text-outline">
                     Overall track status
@@ -875,9 +935,11 @@ export function Roadmap() {
                     {stats.totalChallenges} labs
                   </span>
                 </div>
-              </div>
+                </div>
+              </Reveal>
 
-              <div className="rounded-xl bg-surface-container-lowest p-space-lg shadow-metallic">
+              <Reveal variant="scale" delay={70}>
+                <div className="group rounded-xl bg-surface-container-lowest p-space-lg shadow-metallic transition-shadow duration-200 hover:shadow-metallic-hover">
                 <div className="flex items-center justify-between">
                   <span className="font-jakarta text-label-pill uppercase tracking-wider text-outline">
                     Track Credential
@@ -890,11 +952,11 @@ export function Roadmap() {
                 <div className="relative mt-space-md overflow-hidden rounded-xl bg-gradient-to-br from-primary-fixed via-surface-container to-secondary-fixed p-space-lg">
                   <div className="grid-fade absolute inset-0 opacity-40" />
                   <div className="relative flex flex-col items-center text-center">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-white shadow-lg">
+                    <div className="cc-badge-shine flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-white shadow-lg transition-transform duration-300 group-hover:scale-105">
                       <Icon name="workspace_premium" className="text-[32px]" />
                     </div>
                     <span className="mt-3 font-jakarta text-title-md font-extrabold tracking-tight text-primary">
-                      Verified HTML &amp; CSS
+                      Verified HTML, CSS &amp; JavaScript
                     </span>
                     <span className="font-label-pill text-[10px] font-bold uppercase tracking-[0.18em] text-primary/70">
                       Foundations Badge
@@ -905,7 +967,7 @@ export function Roadmap() {
 
                 <p className="mt-space-md font-jakarta text-title-md text-on-surface">Milestone Credential</p>
                 <p className="mt-1 text-body-sm leading-relaxed text-on-surface-variant">
-                  Complete all 5 core lessons to earn your Verified HTML &amp; CSS Foundation Badge and publishable
+                  Complete all {CURRICULUM.length} modules to earn your Verified HTML, CSS &amp; JavaScript Foundations Badge and publishable
                   portfolio credential.
                 </p>
                 <div className="mt-space-md flex items-center justify-between border-t border-surface-container-high pt-space-sm text-body-sm">
@@ -916,9 +978,11 @@ export function Roadmap() {
                     {CURRICULUM.length - stats.masteredModules} Left
                   </span>
                 </div>
-              </div>
+                </div>
+              </Reveal>
 
-              <div className="rounded-xl bg-surface-container-lowest p-space-lg shadow-metallic">
+              <Reveal variant="right" delay={120}>
+                <div className="rounded-xl bg-surface-container-lowest p-space-lg shadow-metallic">
                 <div className="flex items-center justify-between">
                   <span className="font-jakarta text-title-md font-semibold text-on-surface">Learning Velocity</span>
                   <Icon name="trending_up" className="text-[20px] text-primary" />
@@ -927,7 +991,7 @@ export function Roadmap() {
                   {series.map((day) => (
                     <div key={day.key} className="flex flex-1 flex-col items-center gap-1">
                       <div
-                        className="w-full rounded-t bg-gradient-to-t from-primary to-secondary"
+                        className="cc-bar-grow-y w-full rounded-t bg-gradient-to-t from-primary to-secondary hover:opacity-85"
                         style={{ height: `${Math.max(6, (day.count / maxRuns) * 58)}px` }}
                         title={`${day.count} runs`}
                       />
@@ -949,9 +1013,11 @@ export function Roadmap() {
                     </div>
                   ))}
                 </div>
-              </div>
+                </div>
+              </Reveal>
 
-              <div className="rounded-xl bg-surface-container-low p-space-lg">
+              <Reveal variant="up" delay={160}>
+                <div className="rounded-xl bg-surface-container-low p-space-lg">
                 <div className="flex items-center gap-2">
                   <Icon name="menu_book" className="text-[20px] text-primary" />
                   <span className="font-jakarta text-title-md font-semibold text-on-surface">Fast Track Docs</span>
@@ -968,14 +1034,15 @@ export function Roadmap() {
                     <a
                       key={doc}
                       href="#docs"
-                      className="flex items-center justify-between rounded-lg bg-surface-container-lowest px-space-md py-2.5 text-body-sm text-on-surface shadow-sm transition-colors hover:bg-surface-container-high"
+                      className="flex items-center justify-between rounded-lg bg-surface-container-lowest px-space-md py-2.5 text-body-sm text-on-surface shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-surface-container-high active:scale-[0.99]"
                     >
                       <span>{doc}</span>
                       <Icon name="north_east" className="text-[16px] text-outline" />
                     </a>
                   ))}
                 </div>
-              </div>
+                </div>
+              </Reveal>
             </div>
           </div>
         </div>

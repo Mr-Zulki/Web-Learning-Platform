@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useStore } from "../lib/store";
+import { useSoundPreference } from "../lib/sound";
+import { ScrollProgressBar, Reveal } from "./Reveal";
 import { Avatar, Icon, Logo, Pill } from "./ui";
 
 const NAV = [
@@ -13,6 +15,7 @@ const NAV = [
 
 export function SiteHeader({ variant = "default" }: { variant?: "default" | "compact" }) {
   const { user, signOut } = useStore();
+  const [soundEnabled, toggleSound] = useSoundPreference();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -45,7 +48,7 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `rounded-lg px-3 py-1.5 font-jakarta text-body-md transition-colors ${
+                `rounded-lg px-3 py-1.5 font-jakarta text-body-md transition-all duration-150 active:scale-[0.98] ${
                   isActive
                     ? "bg-surface-container font-semibold text-primary shadow-sm"
                     : "text-on-surface-variant hover:bg-surface-container-low hover:text-primary"
@@ -66,7 +69,7 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
             <button
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
-              className="flex items-center gap-2 rounded-full border border-surface-container-high p-1 pl-1 pr-2 transition-colors hover:bg-surface-container-high"
+              className="flex items-center gap-2 rounded-full border border-surface-container-high p-1 pl-1 pr-2 transition-all duration-150 hover:bg-surface-container-high active:scale-[0.98]"
               aria-haspopup="menu"
               aria-expanded={menuOpen}
             >
@@ -74,11 +77,14 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
               <span className="hidden font-jakarta text-body-sm font-medium text-on-surface sm:inline">
                 {user.name}
               </span>
-              <Icon name="expand_more" className="text-[18px] text-outline" />
+              <Icon
+                name="expand_more"
+                className={`text-[18px] text-outline transition-transform duration-200 ${menuOpen ? "rotate-180" : ""}`}
+              />
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 top-[calc(100%+10px)] w-64 overflow-hidden rounded-xl bg-surface-container-lowest shadow-modal">
+              <div className="cc-dropdown-in absolute right-0 top-[calc(100%+10px)] w-64 overflow-hidden rounded-xl bg-surface-container-lowest shadow-modal">
                 <div className="border-b border-surface-container-high px-space-md py-space-md">
                   <p className="font-jakarta text-body-sm font-bold text-on-surface">{user.name}</p>
                   <p className="truncate text-body-sm text-on-surface-variant">{user.email}</p>
@@ -98,7 +104,7 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
                       key={item.to}
                       to={item.to}
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-body-md text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary"
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-body-md text-on-surface-variant transition-colors duration-150 hover:bg-surface-container-low hover:text-primary"
                     >
                       <Icon name={item.icon} className="text-[18px]" />
                       {item.label}
@@ -106,12 +112,26 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
                   ))}
                   <button
                     type="button"
+                    onClick={() => toggleSound()}
+                    aria-pressed={soundEnabled}
+                    className="flex items-center justify-between rounded-lg px-3 py-2 text-left text-body-md text-on-surface-variant transition-colors duration-150 hover:bg-surface-container-low hover:text-primary"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon name={soundEnabled ? "volume_up" : "volume_off"} className="text-[18px]" />
+                      Celebration sound
+                    </span>
+                    <span className="font-label-pill text-[10px] font-bold uppercase text-primary">
+                      {soundEnabled ? "On" : "Off"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setMenuOpen(false);
                       signOut();
                       navigate("/");
                     }}
-                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-body-md text-on-surface-variant transition-colors hover:bg-error-container/60 hover:text-error"
+                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-body-md text-on-surface-variant transition-colors duration-150 hover:bg-error-container/60 hover:text-error"
                   >
                     <Icon name="logout" className="text-[18px]" />
                     Sign out
@@ -124,13 +144,13 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
           <div className="flex items-center gap-space-sm">
             <Link
               to="/auth"
-              className="hidden rounded-lg px-3 py-1.5 font-jakarta text-body-md text-on-surface-variant transition-colors hover:text-primary sm:block"
+              className="hidden rounded-lg px-3 py-1.5 font-jakarta text-body-md text-on-surface-variant transition-all duration-150 hover:bg-surface-container-low hover:text-primary active:scale-[0.98] sm:block"
             >
               Sign in
             </Link>
             <Link
               to="/auth?mode=signup"
-              className="primary-cta flex items-center gap-1.5 rounded-lg px-3.5 py-2 font-jakarta text-body-sm font-semibold text-on-primary transition-all hover:-translate-y-0.5"
+              className="primary-cta flex items-center gap-1.5 rounded-lg px-3.5 py-2 font-jakarta text-body-sm font-semibold text-on-primary transition-all duration-150 hover:-translate-y-0.5 active:scale-[0.98]"
             >
               Start free
               <Icon name="arrow_forward" className="text-[16px]" />
@@ -138,6 +158,7 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
           </div>
         )}
       </div>
+      {variant === "default" && <ScrollProgressBar />}
     </header>
   );
 }
@@ -145,26 +166,28 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
 export function SiteFooter() {
   return (
     <footer className="w-full bg-surface-container-lowest shadow-[0_-2px_16px_rgba(61,82,160,0.04)]">
-      <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-space-lg px-margin py-space-xl md:flex-row md:px-margin-desktop">
-        <div className="flex flex-wrap items-center justify-center gap-space-sm">
-          <Logo size="sm" />
-          <span className="text-body-sm text-outline">© 2025 CodeCraft. Professional Interactive Learning.</span>
+      <Reveal variant="up">
+        <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-space-lg px-margin py-space-xl md:flex-row md:px-margin-desktop">
+          <div className="flex flex-wrap items-center justify-center gap-space-sm">
+            <Logo size="sm" />
+            <span className="text-body-sm text-outline">© 2025 CodeCraft. Professional Interactive Learning.</span>
+          </div>
+          <div className="flex items-center gap-space-lg text-body-sm text-on-surface-variant">
+            <Link className="transition-colors hover:text-on-surface" to="/roadmap">
+              Curriculum
+            </Link>
+            <Link className="transition-colors hover:text-on-surface" to="/pricing">
+              Plans
+            </Link>
+            <a className="transition-colors hover:text-on-surface" href="#docs">
+              Documentation
+            </a>
+            <a className="transition-colors hover:text-on-surface" href="#status">
+              System Status
+            </a>
+          </div>
         </div>
-        <div className="flex items-center gap-space-lg text-body-sm text-on-surface-variant">
-          <Link className="transition-colors hover:text-on-surface" to="/roadmap">
-            Curriculum
-          </Link>
-          <Link className="transition-colors hover:text-on-surface" to="/pricing">
-            Plans
-          </Link>
-          <a className="transition-colors hover:text-on-surface" href="#docs">
-            Documentation
-          </a>
-          <a className="transition-colors hover:text-on-surface" href="#status">
-            System Status
-          </a>
-        </div>
-      </div>
+      </Reveal>
     </footer>
   );
 }
