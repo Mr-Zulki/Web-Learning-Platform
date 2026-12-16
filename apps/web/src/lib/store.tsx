@@ -190,10 +190,12 @@ function mapAuthError(message: string): string {
   if (lower.includes("already registered") || lower.includes("already been registered")) {
     return "An account with that email already exists.";
   }
+  if (lower.includes("rate limit") || lower.includes("too many") || lower.includes("429")) {
+    return "Too many signup or email requests. Please wait before trying again.";
+  }
   if (lower.includes("password")) return "Passwords need at least 8 characters.";
-  if (lower.includes("email")) return "Enter a valid email address.";
-  if (lower.includes("rate limit") || lower.includes("too many")) {
-    return "Too many attempts. Please wait a moment and try again.";
+  if (lower.includes("email") || lower.includes("invalid_email")) {
+    return "Supabase rejected this email address. Check the address and try again.";
   }
   if (lower.includes("fetch") || lower.includes("network")) {
     return "Could not reach the authentication service. Check your connection and try again.";
@@ -538,7 +540,15 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
     enabled: Boolean(activeUserId),
     staleTime: Infinity,
     gcTime: 30 * 60 * 1000,
-    retry: 2,
+    retry: (failureCount, error) => {
+      if (failureCount >= 2) return false;
+      // A missing route is a deployment/configuration problem, not a transient
+      // failure. Retrying it only floods the browser console with 404s.
+      if (error instanceof ApiRequestError) {
+        return error.status === 0 || error.status === 429 || error.status >= 500;
+      }
+      return true;
+    },
     retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 4000)
   });
 
