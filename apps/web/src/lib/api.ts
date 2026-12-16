@@ -117,10 +117,14 @@ async function request<T>(
 
   if (!response.ok) {
     const payload = (body ?? {}) as { code?: string; message?: string };
+    const isMissingApiRoute = response.status === 404;
     throw new ApiRequestError(
       response.status,
-      payload.code,
-      payload.message ?? "The request could not be completed."
+      payload.code ?? (isMissingApiRoute ? "API_NOT_FOUND" : undefined),
+      payload.message ??
+        (isMissingApiRoute
+          ? "The CodeCraft API was not found. Check the production VITE_API_URL and make sure the backend is deployed."
+          : "The request could not be completed.")
     );
   }
 
