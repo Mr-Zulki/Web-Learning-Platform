@@ -9,6 +9,7 @@ import { Dashboard, Roadmap } from "./pages/Progress";
 import { Workspace } from "./pages/Workspace";
 import { AuthPage } from "./pages/AuthPage";
 import { Pricing } from "./pages/Pricing";
+import { NotFound } from "./pages/NotFound";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -158,7 +159,7 @@ export default function App() {
               </RequireAuth>
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
     </StoreProvider>
