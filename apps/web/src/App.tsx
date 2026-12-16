@@ -58,15 +58,28 @@ function AuthNoticeToast() {
   );
 }
 
+function AuthLoading({ message }: { message: string }) {
+  return (
+    <PageShell>
+      <section className="mx-auto flex min-h-[60vh] w-full max-w-xl flex-1 items-center justify-center px-margin py-space-xl">
+        <div className="flex flex-col items-center gap-space-md text-center" role="status" aria-live="polite">
+          <span className="h-9 w-9 animate-spin rounded-full border-4 border-outline-variant border-t-primary" />
+          <p className="text-body-md text-on-surface-variant">{message}</p>
+        </div>
+      </section>
+    </PageShell>
+  );
+}
+
 function RequireAuth({ children }: { children: ReactNode }) {
   const { signedIn, authReady, user, meLoading, meError, retryMe, signOut } = useStore();
   const location = useLocation();
-  if (!authReady) return null;
+  if (!authReady) return <AuthLoading message="Checking your session..." />;
   if (!signedIn) return <Navigate to="/auth" replace state={{ from: location.pathname }} />;
   if (user) return <>{children}</>;
   // Wait for the authenticated profile before mounting a page that reads
   // progress or drafts, so a refresh never renders starter data first.
-  if (meLoading) return null;
+  if (meLoading) return <AuthLoading message="Loading your account..." />;
   return (
     <PageShell>
       <section className="mx-auto flex w-full max-w-xl flex-1 items-center justify-center px-margin py-space-xl">
