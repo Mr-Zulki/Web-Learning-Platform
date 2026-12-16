@@ -953,7 +953,7 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
 
   return (
     <StoreContext.Provider value={value}>
-      {authReady ? children : null}
+      {children}
     </StoreContext.Provider>
   );
 }
