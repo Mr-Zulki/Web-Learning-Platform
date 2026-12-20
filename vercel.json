@@ -5,31 +5,11 @@
   "buildCommand": "npm run build:vercel",
   "devCommand": "npm run dev -w @codecraft/web -- --port $PORT",
   "outputDirectory": "apps/web/dist",
-  "routes": [
-    {
-      "src": "/api/(?<path>.*)",
-      "dest": "/api",
-      "transforms": [
-        {
-          "type": "request.path",
-          "op": "set",
-          "args": "/$path"
-        }
-      ]
-    },
-    {
-      "src": "/api/?",
-      "dest": "/api",
-      "transforms": [
-        {
-          "type": "request.path",
-          "op": "set",
-          "args": "/"
-        }
-      ]
-    }
-  ],
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api"
+    },
     {
       "source": "/((?!api(?:/|$)|assets/).*)",
       "destination": "/index.html"
