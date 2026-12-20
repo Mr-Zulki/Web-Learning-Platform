@@ -2,6 +2,37 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "npm install",
-  "buildCommand": "npm run build",
-  "outputDirectory": "apps/web/dist"
+  "buildCommand": "npm run build:vercel",
+  "devCommand": "npm run dev -w @codecraft/web -- --port $PORT",
+  "outputDirectory": "apps/web/dist",
+  "routes": [
+    {
+      "src": "/api/(?<path>.*)",
+      "dest": "/api",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/$path"
+        }
+      ]
+    },
+    {
+      "src": "/api/?",
+      "dest": "/api",
+      "transforms": [
+        {
+          "type": "request.path",
+          "op": "set",
+          "args": "/"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!api(?:/|$)|assets/).*)",
+      "destination": "/index.html"
+    }
+  ]
 }

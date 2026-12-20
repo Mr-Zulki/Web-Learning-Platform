@@ -8,16 +8,22 @@ export {
   type ValidationIssue
 } from "./errors.js";
 export {
+  aiTutorBodySchema,
+  aiTutorContextSchema,
+  aiTutorMessageSchema,
+  aiTutorModeSchema,
   challengeIdSchema,
   dateKeySchema,
   editorFilesSchema,
   idParamSchema,
   paginationQuerySchema,
   planSchema,
+  projectStepParamsSchema,
   recordRunBodySchema,
   saveDraftBodySchema,
   setTimeSpentBodySchema,
   updatePlanBodySchema,
+  updateProjectStepBodySchema,
   uuidSchema,
   type IdParam,
   type PaginationQuery

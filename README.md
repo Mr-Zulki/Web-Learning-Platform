@@ -255,6 +255,7 @@ All `/me*` endpoints extract user identity exclusively from the verified JWT (`r
 | Method & Path | Auth | Description |
 | :--- | :---: | :--- |
 | `GET /health` | Public | Runs live `SELECT 1` against PostgreSQL; returns `200 { status: "ok", database: "up" }` or `503 database_unavailable` |
+| `GET /health/config` | Public | Reports whether required persistence/auth configuration is present (`configured`/`missing` only; no URLs or secrets). Returns `200` when healthy or `503` `degraded`. |
 | `GET /me` | Bearer JWT | Fetches (or provisions) the learner's profile, progress snapshot, and saved challenge drafts |
 | `PATCH /me` | Bearer JWT | Updates subscription tier (`"free"` \| `"pro"`) |
 | `PUT /me/time` | Bearer JWT | Persists cumulative workspace `seconds` (monotonic/absolute) |
@@ -316,8 +317,8 @@ Defined in [`tailwind.config.js`](file:///C:/Users/HP/learning-platform/apps/web
 #### Frontend (`apps/web/.env.local` or root `.env.local`)
 | Variable | Required | Default | Purpose |
 | :--- | :---: | :--- | :--- |
-| `VITE_SUPABASE_URL` *(or `NEXT_PUBLIC_SUPABASE_URL`)* | Optional | `""` | Supabase project URL for browser auth (omitting enables local/demo mode) |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` *(or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)* | Optional | `""` | Supabase publishable/anon key |
+| `VITE_SUPABASE_URL` *(or `NEXT_PUBLIC_SUPABASE_URL`)* | Required in production builds; optional in development | `""` | Supabase project URL for browser auth. In development, omitting it enables local/demo mode; production builds fail without it. |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` *(or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)* | Required in production builds; optional in development | `""` | Supabase publishable/anon key. Must not be a secret/service-role key. |
 | `VITE_API_URL` | Optional | `/api` | API base URL used by `apps/web/src/lib/api.ts` |
 | `VITE_API_PROXY_TARGET` *(or `API_PROXY_TARGET`)* | Optional | `http://127.0.0.1:4000` | Upstream Fastify target for Vite's `/api` dev/preview proxy |
 
@@ -326,13 +327,27 @@ Defined in [`tailwind.config.js`](file:///C:/Users/HP/learning-platform/apps/web
 | :--- | :---: | :--- | :--- |
 | `DATABASE_URL` *(or `SUPABASE_DATABASE_URL` / `POSTGRES_URL`)* | Yes (runtime) | — | Pooled PostgreSQL connection string (`postgresql://...`) |
 | `DIRECT_DATABASE_URL` *(or `DIRECT_URL`)* | For migrations | — | Direct PostgreSQL connection string for Drizzle Kit DDL/migrations |
-| `SUPABASE_URL` *(or `NEXT_PUBLIC_SUPABASE_URL`)* | Yes (auth) | — | Used to derive JWKS URL and token issuer |
+| `SUPABASE_URL` *(or `NEXT_PUBLIC_SUPABASE_URL`)* | Yes (auth; required when `NODE_ENV=production`) | — | Used to derive JWKS URL and token issuer. Production startup fails if persistence/auth configuration is missing. |
 | `SUPABASE_JWKS_URL` | Optional | `<SUPABASE_URL>/auth/v1/.well-known/jwks.json` | Explicit JWKS endpoint override |
 | `SUPABASE_JWT_ISSUER` | Optional | `<SUPABASE_URL>/auth/v1` | Explicit JWT `iss` claim override |
 | `SUPABASE_JWT_AUDIENCE` | Optional | `authenticated` | Expected JWT `aud` claim |
 | `HOST` / `PORT` | Optional | `127.0.0.1` / `4000` | HTTP bind host and port |
 | `NODE_ENV` / `LOG_LEVEL` | Optional | `development` / `info` | Runtime mode and Pino log level (`silent` in `test`) |
-| `DB_MAX_CONNECTIONS`, `DB_IDLE_TIMEOUT_SECONDS`, `DB_CONNECT_TIMEOUT_SECONDS` | Optional | `10` / `20` / `10` | Postgres pool tuning |
+| `DB_MAX_CONNECTIONS`, `DB_IDLE_TIMEOUT_SECONDS`, `DB_CONNECT_TIMEOUT_SECONDS` | Optional | `10` / `20` / `10` | Postgres pool tuning. Set `DB_MAX_CONNECTIONS=3` on Vercel Functions. |
+| `GROQ_API_KEY` | Optional (required for AI Tutor) | — | **Server-side only** Groq API key from [console.groq.com/keys](https://console.groq.com/keys). Never prefix with `VITE_`. |
+| `GROQ_MODEL` | Optional | `openai/gpt-oss-20b` | Configurable Groq chat model (e.g. `openai/gpt-oss-20b`, `openai/gpt-oss-120b`). |
+| `AI_TIMEOUT_MS` | Optional | `25000` | Upstream Groq request timeout in milliseconds (max `120000`). |
+| `AI_FREE_DAILY_LIMIT` | Optional | `5` | Daily AI Tutor request quota per Free-plan user (resets at midnight UTC). |
+| `AI_PRO_DAILY_LIMIT` | Optional | `50` | Daily AI Tutor request quota per Pro-plan user (resets at midnight UTC). |
+| `AI_RATE_LIMIT_PER_MINUTE` | Optional | `10` | Per-user burst rate limit for `/ai/chat` and `/ai/review`. |
+
+#### AI Tutor (Groq Only)
+CodeCraft Buddy connects exclusively to Groq's OpenAI-compatible Chat Completions endpoint (`https://api.groq.com/openai/v1/chat/completions`) from the Fastify backend:
+- Copy `GROQ_API_KEY` (and optional `GROQ_MODEL`) from [`.env.example`](file:///C:/Users/HP/web-learning-platform/.env.example) into `apps/api/.env.local`.
+- Never put `GROQ_API_KEY` in `apps/web/.env.local` or prefix it with `VITE_`.
+- When `GROQ_API_KEY` is omitted, the UI shows a friendly unavailable state and never returns fake responses.
+- Groq free-tier rate limits (`429`) are handled gracefully with `Retry-After` propagation and automatic daily-quota refunds so upstream errors never consume user quota.
+- **Review My Code** (`/ai/review` and `mode: "review"` on `/ai/chat`) remains Pro-only and is enforced server-side.
 
 ### Common Commands (from repository root)
 
@@ -351,10 +366,36 @@ npm run dev:api   # Starts Fastify API at http://127.0.0.1:4000 (tsx watch)
 npm run typecheck
 
 # 5. Production build & preview
-npm run build     # Builds @codecraft/shared and @codecraft/web
-npm run build:api # Compiles @codecraft/api to apps/api/dist
-npm run start:api # Runs node apps/api/dist/index.js
-npm run preview   # Previews @codecraft/web at http://127.0.0.1:4173
+npm run build        # Builds @codecraft/shared and @codecraft/web
+npm run build:api    # Compiles @codecraft/api to apps/api/dist
+npm run build:vercel # Builds shared + API + web for the single Vercel project
+npm run start:api    # Runs node apps/api/dist/index.js
+npm run preview      # Previews @codecraft/web at http://127.0.0.1:4173
+```
+
+### Vercel Deployment (Single Project)
+
+One Vercel project serves the Vite frontend at `/` and the Fastify API at `/api/*` through `api/index.ts`. `vercel.json` routes `/api/*` to the Fastify function (and strips the `/api` prefix) and sends other non-asset paths to `/index.html`. Local `npm run dev:api` and the Docker image still use `apps/api/src/index.ts`.
+
+- **Build command:** `npm run build:vercel`
+- **Output directory:** `apps/web/dist`
+- **Function entrypoint:** `api/index.ts`
+- **Frontend build variables:** `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (leave `VITE_API_URL` unset for same-origin `/api`)
+- **API runtime variables:** `DATABASE_URL`, `SUPABASE_URL` (or `SUPABASE_JWKS_URL` and `SUPABASE_JWT_ISSUER`), optional `SUPABASE_JWT_AUDIENCE`, plus server-only `GROQ_API_KEY` and optional `GROQ_MODEL` (default `openai/gpt-oss-20b`) in Vercel **Preview** and **Production** environment variables. Keep `BILLING_ENABLED=false` until real payments are integrated.
+- **Admin plan management (grant/revoke Pro without billing):**
+  Self-service plan upgrades (`PATCH /me`) stay disabled while `BILLING_ENABLED=false`. Use the server-side admin CLI with direct DB credentials (never exposed over HTTP):
+  ```bash
+  npm run admin:set-plan -w @codecraft/api -- learner@example.com pro
+  npm run admin:set-plan -w @codecraft/api -- learner@example.com free
+  ```
+- **Serverless database pool:** set `DB_MAX_CONNECTIONS=3`
+- **Supabase Auth redirect URL:** add `https://<your-domain>/auth`
+
+Public API URLs on Vercel are same-origin: `/api/health`, `/api/health/config`, `/api/me`, `/api/me/time`, `/api/me/runs`, and `/api/me/drafts/:challengeId`.
+
+```bash
+# Test the single Vercel project locally without login or deployment
+npx vercel@latest dev --local --listen 127.0.0.1:3000
 ```
 
 ### Database & Docker Commands
@@ -385,6 +426,7 @@ docker run --rm -p 4000:4000 -e DATABASE_URL=... -e SUPABASE_URL=... codecraft-a
 | Suite | Command | Scope |
 | :--- | :--- | :--- |
 | **Shared Unit Tests** | `npm run test:shared` | Shared contracts, constants, and streak calculations |
+| **Web Unit Tests** | `npm run test:web` | Frontend configuration validation and sync-queue retry rules |
 | **API Unit Tests** | `npm run test:api` | Auth/JWKS, error contracts, Zod validation, health & `/me` routes |
 | **API DB Integration** | `npm run test:api:integration` | Live PostgreSQL repository & transaction tests (`me.integration.test.ts`) |
 | **Curriculum Suite (Dev)** | `npm run test:curriculum` | Verifies 12 modules / 60 challenges, starters fail, and all 60 solutions pass |

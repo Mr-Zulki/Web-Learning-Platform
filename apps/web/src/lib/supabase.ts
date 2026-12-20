@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { validateFrontendConfig } from "./config";
 
 /**
  * Browser Supabase client used ONLY for authentication and session handling.
@@ -133,17 +134,25 @@ export function clearInitialAuthCallback(): void {
   pendingInitialCallback = null;
 }
 
-const url =
-  (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ||
-  (import.meta.env.NEXT_PUBLIC_SUPABASE_URL as string | undefined)?.trim() ||
-  "";
+const frontendConfig = validateFrontendConfig(
+  import.meta.env as unknown as Record<string, string | undefined>,
+  { production: Boolean(import.meta.env.PROD) }
+);
 
-const publishableKey =
-  (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined)?.trim() ||
-  (import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY as string | undefined)?.trim() ||
-  "";
+const url = frontendConfig.supabaseUrl;
+const publishableKey = frontendConfig.publishableKey;
 
-export const isSupabaseConfigured = Boolean(url && publishableKey);
+export const isSupabaseConfigured = frontendConfig.ok;
+export const frontendConfigIssues = frontendConfig.issues;
+/** True when a production build cannot use cloud authentication. */
+export const isProductionConfigError =
+  frontendConfig.production && !frontendConfig.ok;
+
+if (isProductionConfigError) {
+  console.error(
+    ["CodeCraft production configuration is invalid:", ...frontendConfig.issues].join("\n")
+  );
+}
 
 function createBrowserClient(): SupabaseClient | null {
   if (!isSupabaseConfigured) return null;

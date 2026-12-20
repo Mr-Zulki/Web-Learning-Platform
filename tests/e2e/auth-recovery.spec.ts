@@ -181,11 +181,14 @@ test("dashboard shows a controlled recovery UI instead of a blank screen when /a
   });
 
   await page.goto("/dashboard");
-  await expect(page.getByText("Unable to load your account")).toBeVisible({ timeout: 15000 });
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  const alert = page.getByRole("alert", { name: "Something went wrong on our side" });
+  await expect(alert).toBeVisible({ timeout: 15000 });
+  await expect(alert.getByText("500 • Server Error")).toBeVisible();
+  await expect(alert.getByText("An unexpected error occurred while processing the request.")).toBeVisible();
+  await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(alert.getByRole("button", { name: "Sign out" })).toBeVisible();
 
   failApi = false;
-  await page.getByRole("button", { name: "Try again" }).click();
+  await alert.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Welcome back, Alice!")).toBeVisible();
 });

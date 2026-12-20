@@ -1,10 +1,19 @@
 import type {
+  AdvancedChallengesResponse,
+  AiStatusResponse,
+  AiTutorRequest,
+  AiTutorResponse,
+  DetailedAnalyticsResponse,
+  EntitlementsResponse,
   MeResponse,
+  PersonalizedRoadmapResponse,
+  PremiumProjectsResponse,
   RecordRunRequest,
   RecordRunResponse,
   SaveDraftResponse,
   SetTimeSpentResponse,
-  UpdatePlanResponse
+  UpdatePlanResponse,
+  UpdateProjectStepResponse
 } from "@codecraft/shared";
 import type { EditorFiles, Plan } from "./types";
 import { supabase } from "./supabase";
@@ -24,12 +33,14 @@ const API_BASE =
 export class ApiRequestError extends Error {
   readonly status: number;
   readonly code: string | undefined;
+  readonly details: unknown;
 
-  constructor(status: number, code: string | undefined, message: string) {
+  constructor(status: number, code: string | undefined, message: string, details?: unknown) {
     super(message);
     this.name = "ApiRequestError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -116,7 +127,7 @@ async function request<T>(
   }
 
   if (!response.ok) {
-    const payload = (body ?? {}) as { code?: string; message?: string };
+    const payload = (body ?? {}) as { code?: string; message?: string; details?: unknown };
     const isMissingApiRoute = response.status === 404;
     throw new ApiRequestError(
       response.status,
@@ -124,16 +135,102 @@ async function request<T>(
       payload.message ??
         (isMissingApiRoute
           ? "The CodeCraft API was not found. Check the production VITE_API_URL and make sure the backend is deployed."
-          : "The request could not be completed.")
+          : "The request could not be completed."),
+      payload.details
     );
   }
 
   return body as T;
 }
 
+async function publicGet<T>(path: string): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method: "GET",
+      cache: "no-store",
+      credentials: "omit"
+    });
+  } catch {
+    throw new ApiRequestError(
+      0,
+      "NETWORK_ERROR",
+      "Could not reach the CodeCraft service."
+    );
+  }
+  const text = await response.text();
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = null;
+    }
+  }
+  if (!response.ok) {
+    const payload = (body ?? {}) as { code?: string; message?: string; details?: unknown };
+    throw new ApiRequestError(
+      response.status,
+      payload.code,
+      payload.message ?? "The request could not be completed.",
+      payload.details
+    );
+  }
+  return body as T;
+}
+
 export const api = {
   getMe(): Promise<MeResponse> {
     return request<MeResponse>("/me");
+  },
+
+  getEntitlements(): Promise<EntitlementsResponse> {
+    return request<EntitlementsResponse>("/me/entitlements");
+  },
+
+  getDetailedAnalytics(): Promise<DetailedAnalyticsResponse> {
+    return request<DetailedAnalyticsResponse>("/me/analytics/detailed");
+  },
+
+  getPersonalizedRoadmap(): Promise<PersonalizedRoadmapResponse> {
+    return request<PersonalizedRoadmapResponse>("/me/roadmap/personalized");
+  },
+
+  getAdvancedChallenges(): Promise<AdvancedChallengesResponse> {
+    return request<AdvancedChallengesResponse>("/me/challenges/advanced");
+  },
+
+  getPremiumProjects(): Promise<PremiumProjectsResponse> {
+    return request<PremiumProjectsResponse>("/me/projects");
+  },
+
+  setProjectStep(
+    projectId: string,
+    stepId: string,
+    completed: boolean
+  ): Promise<UpdateProjectStepResponse> {
+    return request<UpdateProjectStepResponse>(
+      `/me/projects/${encodeURIComponent(projectId)}/steps/${encodeURIComponent(stepId)}`,
+      { method: "PUT", body: JSON.stringify({ completed }) }
+    );
+  },
+
+  getAiStatus(): Promise<AiStatusResponse> {
+    return publicGet<AiStatusResponse>("/ai/status");
+  },
+
+  aiChat(input: AiTutorRequest): Promise<AiTutorResponse> {
+    return request<AiTutorResponse>("/ai/chat", {
+      method: "POST",
+      body: JSON.stringify(input)
+    });
+  },
+
+  aiReview(input: AiTutorRequest): Promise<AiTutorResponse> {
+    return request<AiTutorResponse>("/ai/review", {
+      method: "POST",
+      body: JSON.stringify({ ...input, mode: "review" })
+    });
   },
 
   updatePlan(plan: Plan): Promise<UpdatePlanResponse> {

@@ -143,7 +143,14 @@ describe("Standardized API error responses", () => {
   });
 
   it("returns the same sanitized 500 in production", async () => {
-    const app = buildApp({ logger: false, config: loadEnv({ NODE_ENV: "production" }) });
+    const app = buildApp({
+      logger: false,
+      config: loadEnv({
+        NODE_ENV: "production",
+        DATABASE_URL: "postgresql://user:pass@localhost:5432/codecraft",
+        SUPABASE_URL: "https://demo.supabase.co"
+      })
+    });
     app.get("/api/v1/boom-prod", async () => {
       throw new Error("password=hunter2 host=db.internal");
     });

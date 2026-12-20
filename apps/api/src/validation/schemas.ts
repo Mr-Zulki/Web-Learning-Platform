@@ -75,3 +75,38 @@ export const setTimeSpentBodySchema = z.object({
 export const updatePlanBodySchema = z.object({
   plan: planSchema
 });
+
+/** `POST /ai/chat` and `POST /ai/review` body. */
+export const aiTutorModeSchema = z.enum(["explain", "hint", "debug", "review"]);
+
+export const aiTutorMessageSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string().trim().min(1).max(4_000)
+});
+
+export const aiTutorContextSchema = z.object({
+  challengeId: challengeIdSchema.optional(),
+  challengeTitle: z.string().trim().max(200).optional(),
+  objective: z.string().trim().max(2_000).optional(),
+  html: z.string().max(100_000).optional(),
+  css: z.string().max(100_000).optional(),
+  js: z.string().max(100_000).optional(),
+  lastError: z.string().trim().max(2_000).optional()
+});
+
+export const aiTutorBodySchema = z.object({
+  mode: aiTutorModeSchema.default("explain"),
+  message: z.string().trim().min(1).max(4_000),
+  history: z.array(aiTutorMessageSchema).max(10).optional(),
+  context: aiTutorContextSchema.optional()
+});
+
+/** `PUT /me/projects/:projectId/steps/:stepId` params & body. */
+export const projectStepParamsSchema = z.object({
+  projectId: z.string().trim().min(1).max(120).regex(/^[A-Za-z0-9_-]+$/),
+  stepId: z.string().trim().min(1).max(120).regex(/^[A-Za-z0-9_-]+$/)
+});
+
+export const updateProjectStepBodySchema = z.object({
+  completed: z.boolean()
+});

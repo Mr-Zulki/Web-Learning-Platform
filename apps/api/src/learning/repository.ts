@@ -23,6 +23,7 @@ import {
   isDbInitialized,
   profiles,
   progress,
+  projectProgress,
   runs,
   type AppDatabase
 } from "../db/index.js";
@@ -553,6 +554,60 @@ export function createLearningRepository(
         await db
           .delete(drafts)
           .where(and(eq(drafts.userId, authUser.id), eq(drafts.challengeId, challengeId)));
+      });
+    },
+
+    async getProjectProgress(authUser) {
+      return withDbErrorHandling(async () => {
+        const db = getActiveDb();
+        const rows = await db
+          .select({
+            stepId: projectProgress.stepId,
+            completed: projectProgress.completed
+          })
+          .from(projectProgress)
+          .where(eq(projectProgress.userId, authUser.id));
+
+        const result: Record<string, boolean> = {};
+        for (const row of rows) {
+          if (row.completed) {
+            result[row.stepId] = true;
+          }
+        }
+        return result;
+      });
+    },
+
+    async setProjectStep(authUser, projectId, stepId, completed) {
+      return withDbErrorHandling(async () => {
+        const db = getActiveDb();
+        const profile = await ensureProfile(db, authUser);
+        const now = new Date().toISOString();
+
+        const [row] = await db
+          .insert(projectProgress)
+          .values({
+            userId: profile.id,
+            projectId,
+            stepId,
+            completed,
+            updatedAt: now
+          })
+          .onConflictDoUpdate({
+            target: [projectProgress.userId, projectProgress.projectId, projectProgress.stepId],
+            set: {
+              completed,
+              updatedAt: now
+            }
+          })
+          .returning();
+
+        return {
+          projectId: row.projectId,
+          stepId: row.stepId,
+          completed: row.completed,
+          updatedAt: row.updatedAt
+        };
       });
     }
   };

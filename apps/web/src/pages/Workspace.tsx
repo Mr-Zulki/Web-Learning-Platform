@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CURRICULUM, findChallenge } from "../content";
 import { useStore } from "../lib/store";
+import { useAiTutorContext } from "../lib/ai-context";
 import {
   isChallengeMastered,
   isModuleUnlocked,
@@ -26,6 +27,7 @@ export function Workspace() {
   const { challengeId } = useParams();
   const navigate = useNavigate();
   const { user, getDraft, saveDraft, resetDraft, recordRun, addSeconds } = useStore();
+  const { setTutorContext, requestOpenTutor } = useAiTutorContext();
 
   const entry = useMemo(() => {
     if (challengeId) {
@@ -82,6 +84,23 @@ export function Workspace() {
   useEffect(() => {
     if (!unlocked) navigate("/roadmap", { replace: true });
   }, [unlocked, navigate]);
+
+  useEffect(() => {
+    const failed = results.find((result) => !result.passed);
+    setTutorContext({
+      challengeId: challenge.id,
+      challengeTitle: challenge.title,
+      objective: challenge.objective,
+      html: files.html,
+      css: files.css,
+      js: files.js,
+      lastError: failed ? `${failed.label}${failed.error ? `: ${failed.error}` : ""}` : undefined,
+    });
+  }, [challenge.id, challenge.objective, challenge.title, files.css, files.html, files.js, results, setTutorContext]);
+
+  useEffect(() => {
+    return () => setTutorContext(null);
+  }, [setTutorContext]);
 
   // Persist the working buffer shortly after typing stops.
   useEffect(() => {
@@ -257,7 +276,14 @@ export function Workspace() {
             </button>
             <button
               type="button"
-              onClick={() => navigate(nextChallenge ? `/workspace/${nextChallenge.challenge.id}` : "/dashboard")}
+              onClick={() => {
+                if (!nextChallenge) {
+                  navigate("/dashboard");
+                  return;
+                }
+                const canOpenNext = allPassed || isModuleUnlocked(user?.progress, nextChallenge.module);
+                navigate(canOpenNext ? `/workspace/${nextChallenge.challenge.id}` : "/roadmap");
+              }}
               className="flex items-center gap-1 rounded-lg bg-primary-fixed px-3 py-1.5 font-jakarta text-body-sm text-on-primary-fixed transition-all duration-150 hover:bg-secondary-fixed active:scale-[0.98]"
             >
               <span className="hidden sm:inline">{allPassed ? "Next Challenge" : "Skip"}</span>
@@ -466,19 +492,29 @@ export function Workspace() {
             )}
           </div>
 
-          <div className="flex items-center justify-between border-t border-surface-container-high px-space-lg py-space-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-container-high px-space-lg py-space-sm">
             <div className="flex items-center gap-2 text-body-sm text-on-surface-variant">
               <Icon name="schedule" className="text-[18px] text-outline" />
               <span>{module.minutes} min module</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowSolution((value) => !value)}
-              className="flex items-center gap-1 font-jakarta text-body-sm font-semibold text-primary transition-colors hover:text-secondary"
-            >
-              <Icon name={showSolution ? "visibility_off" : "visibility"} className="text-[16px]" />
-              {showSolution ? "Hide solution" : "Show solution"}
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => requestOpenTutor(results.some((r) => !r.passed) ? "debug" : "hint")}
+                className="flex items-center gap-1 font-jakarta text-body-sm font-semibold text-secondary transition-colors hover:text-primary"
+              >
+                <Icon name="smart_toy" className="text-[16px]" />
+                {results.some((r) => !r.passed) ? "Debug with Buddy" : "Ask Buddy"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSolution((value) => !value)}
+                className="flex items-center gap-1 font-jakarta text-body-sm font-semibold text-primary transition-colors hover:text-secondary"
+              >
+                <Icon name={showSolution ? "visibility_off" : "visibility"} className="text-[16px]" />
+                {showSolution ? "Hide solution" : "Show solution"}
+              </button>
+            </div>
           </div>
         </section>
 

@@ -72,13 +72,25 @@ export const htmlStructureChallenges: Challenge[] = [
         { code: '<a href="/docs">Docs</a>', kind: "Anchor", description: "A navigable hyperlink." },
       ],
       starter: {
-        html: `<header>
-  <h1>CodeCraft Journal</h1>
-</header>
+        html: `<section id="journal">
+  <header>
+    <h1>CodeCraft Journal</h1>
+  </header>
+  <nav>
+    <a href="#notes">Notes</a>
+    <a href="#about">About</a>
+  </nav>
+</section>
 
-<main>
+<section id="notes">
+  <h2>Notes</h2>
   <p>Notes from the frontend trenches.</p>
-</main>`,
+</section>
+
+<section id="about">
+  <h2>About</h2>
+  <p>Built by the CodeCraft team.</p>
+</section>`,
         css: `body {
   margin: 0;
   padding: 24px;
@@ -96,9 +108,13 @@ export const htmlStructureChallenges: Challenge[] = [
 </header>
 
 <main>
-  <section>
+  <section id="notes">
     <h2>Latest notes</h2>
     <p>Notes from the frontend trenches.</p>
+  </section>
+  <section id="about">
+    <h2>About</h2>
+    <p>Built by the CodeCraft team.</p>
   </section>
 </main>
 
@@ -518,14 +534,15 @@ export const linksMediaChallenges: Challenge[] = [
         { code: 'rel="noopener noreferrer"', kind: "Security", description: "Stops the new tab from controlling this page." },
       ],
       starter: {
-        html: `<header>
+        html: `<header id="home">
   <nav>
-    <a href="#">Home</a>
+    <a href="#home">Home</a>
+    <a href="#docs">Docs</a>
   </nav>
 </header>
 
 <main>
-  <p>Docs site.</p>
+  <p id="docs">Docs site.</p>
 </main>`,
         css: `body {
   margin: 0;
@@ -545,7 +562,7 @@ a {
 }`,
       },
       solution: {
-        html: `<header>
+        html: `<header id="home">
   <nav>
     <a href="#home">Home</a>
     <a href="#docs">Docs</a>
@@ -554,7 +571,7 @@ a {
 </header>
 
 <main>
-  <p>Docs site.</p>
+  <p id="docs">Docs site.</p>
 </main>`,
         css: `body {
   margin: 0;
@@ -600,13 +617,19 @@ a {
         { code: '<a href="#pricing">Pricing</a>', kind: "Jump link", description: "Scrolls to the matching id." },
       ],
       starter: {
-        html: `<nav>
+        html: `<nav aria-label="Contents">
   <a href="#intro">Intro</a>
+  <a href="#workflow">Workflow</a>
 </nav>
 
-<section>
+<section id="intro">
   <h2>Introduction</h2>
   <p>Start here.</p>
+</section>
+
+<section id="workflow">
+  <h2>Workflow</h2>
+  <p>Write, run, repeat.</p>
 </section>`,
         css: `body {
   margin: 0;

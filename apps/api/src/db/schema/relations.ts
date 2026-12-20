@@ -5,6 +5,8 @@ import { completions } from "./completions.js";
 import { drafts } from "./drafts.js";
 import { activity } from "./activity.js";
 import { runs } from "./runs.js";
+import { aiUsage } from "./ai-usage.js";
+import { projectProgress } from "./project-progress.js";
 
 /**
  * Drizzle relational query configuration.
@@ -19,6 +21,8 @@ export const profilesRelations = relations(profiles, ({ one, many }) => ({
   drafts: many(drafts),
   activity: many(activity),
   runs: many(runs),
+  aiUsage: many(aiUsage),
+  projectProgress: many(projectProgress),
 }));
 
 export const progressRelations = relations(progress, ({ one }) => ({
@@ -52,6 +56,20 @@ export const activityRelations = relations(activity, ({ one }) => ({
 export const runsRelations = relations(runs, ({ one }) => ({
   profile: one(profiles, {
     fields: [runs.userId],
+    references: [profiles.id],
+  }),
+}));
+
+export const aiUsageRelations = relations(aiUsage, ({ one }) => ({
+  profile: one(profiles, {
+    fields: [aiUsage.userId],
+    references: [profiles.id],
+  }),
+}));
+
+export const projectProgressRelations = relations(projectProgress, ({ one }) => ({
+  profile: one(profiles, {
+    fields: [projectProgress.userId],
     references: [profiles.id],
   }),
 }));

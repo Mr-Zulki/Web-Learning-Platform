@@ -299,6 +299,86 @@
   .cc-check-pop {
     animation: cc-check-pop 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
+
+  .cc-buddy-float {
+    animation: cc-buddy-float 3.6s ease-in-out infinite;
+  }
+
+  .cc-buddy-blink {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: cc-buddy-blink 4.8s ease-in-out infinite;
+  }
+
+  .cc-panel-in {
+    animation: cc-panel-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: bottom right;
+  }
+
+  .cc-msg-in {
+    animation: cc-msg-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cc-typing-dot {
+    animation: cc-typing-dot 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes cc-buddy-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes cc-buddy-blink {
+  0%,
+  44%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  47% {
+    transform: scaleY(0.15);
+  }
+}
+
+@keyframes cc-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cc-msg-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cc-typing-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
 }
 
 @keyframes cc-dropdown-in {
@@ -427,7 +507,12 @@
   .cc-badge-pop,
   .cc-sparkle,
   .cc-dropdown-in,
-  .cc-check-pop {
+  .cc-check-pop,
+  .cc-buddy-float,
+  .cc-buddy-blink,
+  .cc-panel-in,
+  .cc-msg-in,
+  .cc-typing-dot {
     animation: none !important;
   }
 

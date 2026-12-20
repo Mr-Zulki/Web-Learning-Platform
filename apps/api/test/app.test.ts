@@ -23,12 +23,64 @@ describe("Environment Configuration (config/env.ts)", () => {
       HOST: "localhost",
       PORT: "5050",
       NODE_ENV: "production",
-      LOG_LEVEL: "warn"
+      LOG_LEVEL: "warn",
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/codecraft",
+      SUPABASE_URL: "https://demo.supabase.co"
     });
     assert.equal(config.HOST, "localhost");
     assert.equal(config.PORT, 5050);
     assert.equal(config.NODE_ENV, "production");
     assert.equal(config.LOG_LEVEL, "warn");
+  });
+
+  it("fails fast in production when required persistence or auth variables are missing", () => {
+    assert.throws(
+      () => loadEnv({ NODE_ENV: "production" }),
+      (error: Error) => {
+        assert.match(error.message, /Missing required production configuration/);
+        assert.match(error.message, /DATABASE_URL/);
+        assert.match(error.message, /SUPABASE_URL/);
+        assert.ok(!error.message.includes("postgresql://"));
+        return true;
+      }
+    );
+
+    assert.throws(
+      () =>
+        loadEnv({
+          NODE_ENV: "production",
+          DATABASE_URL: "postgresql://user:secret@localhost:5432/codecraft"
+        }),
+      (error: Error) => {
+        assert.match(error.message, /SUPABASE_URL/);
+        assert.ok(!error.message.includes("secret"));
+        return true;
+      }
+    );
+
+    assert.throws(
+      () =>
+        loadEnv({
+          NODE_ENV: "production",
+          SUPABASE_URL: "https://demo.supabase.co"
+        }),
+      /Missing required production configuration: DATABASE_URL/
+    );
+  });
+
+  it("accepts explicit JWKS URL and issuer overrides in production", () => {
+    const config = loadEnv({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/codecraft",
+      SUPABASE_JWKS_URL: "https://demo.supabase.co/auth/v1/.well-known/jwks.json",
+      SUPABASE_JWT_ISSUER: "https://demo.supabase.co/auth/v1"
+    });
+    assert.equal(config.NODE_ENV, "production");
+    assert.equal(config.DATABASE_URL, "postgresql://user:pass@localhost:5432/codecraft");
+  });
+
+  it("keeps development permissive when production variables are missing", () => {
+    assert.doesNotThrow(() => loadEnv({ NODE_ENV: "development" }));
   });
 
   it("defaults LOG_LEVEL to silent in test environment when unspecified", () => {

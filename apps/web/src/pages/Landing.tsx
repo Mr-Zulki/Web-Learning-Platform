@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CURRICULUM } from "../content";
+import { isModuleUnlocked } from "../lib/stats";
 import { useStore } from "../lib/store";
 import { ParallaxLayer, Reveal } from "../components/Reveal";
 import { Icon, SectionLabel } from "../components/ui";
@@ -67,6 +68,26 @@ export function Landing() {
   const navigate = useNavigate();
   const { user } = useStore();
   const [email, setEmail] = useState("");
+  const [teaserTab, setTeaserTab] = useState<"html" | "css">("html");
+  const [teaserTesting, setTeaserTesting] = useState(false);
+  const [teaserRunCount, setTeaserRunCount] = useState(0);
+  const teaserTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (teaserTimerRef.current !== null) window.clearTimeout(teaserTimerRef.current);
+    };
+  }, []);
+
+  const runTeaserTests = () => {
+    if (teaserTesting) return;
+    setTeaserTesting(true);
+    if (teaserTimerRef.current !== null) window.clearTimeout(teaserTimerRef.current);
+    teaserTimerRef.current = window.setTimeout(() => {
+      setTeaserTesting(false);
+      setTeaserRunCount((count) => count + 1);
+    }, 350);
+  };
 
   const startPath = user ? "/workspace" : "/auth?mode=signup";
   const onCapture = (event: FormEvent) => {
@@ -214,24 +235,54 @@ export function Landing() {
               <div className="flex flex-col bg-[#171c2c] p-space-md font-label-code-sm text-label-code-sm shadow-inner lg:col-span-5">
                 <div className="flex items-center justify-between pb-3 text-[#ADBBDA]">
                   <div className="flex items-center gap-space-md">
-                    <span className="flex items-center gap-1 font-semibold text-white">
-                      <span className="h-2 w-2 rounded-full bg-secondary" /> index.html
-                    </span>
-                    <span className="cursor-pointer text-[#8697C4] transition-colors hover:text-white">style.css</span>
+                    <button
+                      type="button"
+                      onClick={() => setTeaserTab("html")}
+                      aria-pressed={teaserTab === "html"}
+                      className={`flex items-center gap-1 transition-colors ${
+                        teaserTab === "html" ? "font-semibold text-white" : "text-[#8697C4] hover:text-white"
+                      }`}
+                    >
+                      {teaserTab === "html" && <span className="h-2 w-2 rounded-full bg-secondary" />}
+                      index.html
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTeaserTab("css")}
+                      aria-pressed={teaserTab === "css"}
+                      className={`flex items-center gap-1 transition-colors ${
+                        teaserTab === "css" ? "font-semibold text-white" : "text-[#8697C4] hover:text-white"
+                      }`}
+                    >
+                      {teaserTab === "css" && <span className="h-2 w-2 rounded-full bg-secondary" />}
+                      style.css
+                    </button>
                   </div>
                   <span className="text-[#8697C4]">UTF-8</span>
                 </div>
                 <div className="flex flex-1 flex-col gap-1 overflow-x-auto py-2 text-[#c5c5d3]">
-                  {[
-                    { n: 1, content: <><span className="text-[#f97583]">&lt;article</span> <span className="text-[#b392f0]">class</span>=<span className="text-[#9ecbff]">"promo-card"</span><span className="text-[#f97583]">&gt;</span></> },
-                    { n: 2, content: <span className="pl-4"><span className="text-[#f97583]">&lt;div</span> <span className="text-[#b392f0]">class</span>=<span className="text-[#9ecbff]">"badge"</span><span className="text-[#f97583]">&gt;</span>Interactive Lab<span className="text-[#f97583]">&lt;/div&gt;</span></span> },
-                    { n: 3, content: <span className="pl-4"><span className="text-[#f97583]">&lt;h2</span> <span className="text-[#b392f0]">class</span>=<span className="text-[#9ecbff]">"title"</span><span className="text-[#f97583]">&gt;</span>Modern Front-End<span className="text-[#f97583]">&lt;/h2&gt;</span></span> },
-                    { n: 4, content: <span className="pl-4"><span className="text-[#f97583]">&lt;p</span> <span className="text-[#b392f0]">class</span>=<span className="text-[#9ecbff]">"description"</span><span className="text-[#f97583]">&gt;</span></span> },
-                    { n: 5, content: <span className="pl-8 text-[#79b8ff]">Learn directly in your browser with zero latency.</span> },
-                    { n: 6, content: <span className="pl-4"><span className="text-[#f97583]">&lt;/p&gt;</span></span> },
-                    { n: 7, content: <span className="pl-4"><span className="text-[#f97583]">&lt;button</span> <span className="text-[#b392f0]">class</span>=<span className="text-[#9ecbff]">"cta-btn"</span><span className="text-[#f97583]">&gt;</span>Continue<span className="text-[#f97583]">&lt;/button&gt;</span></span> },
-                    { n: 8, content: <span className="text-[#f97583]">&lt;/article&gt;</span> },
-                  ].map((line) => (
+                  {(teaserTab === "html"
+                    ? [
+                        { n: 1, content: <><span className="text-[#f97583]">&lt;article</span> <span className="text-[#b392f0]">class</span>=<span className="text-[#9ecbff]">"promo-card"</span><span className="text-[#f97583]">&gt;</span></> },
+                        { n: 2, content: <span className="pl-4"><span className="text-[#f97583]">&lt;div</span> <span className="text-[#b392f0]">class</span>=<span className="text-[#9ecbff]">"badge"</span><span className="text-[#f97583]">&gt;</span>Interactive Lab<span className="text-[#f97583]">&lt;/div&gt;</span></span> },
+                        { n: 3, content: <span className="pl-4"><span className="text-[#f97583]">&lt;h2</span> <span className="text-[#b392f0]">class</span>=<span className="text-[#9ecbff]">"title"</span><span className="text-[#f97583]">&gt;</span>Modern Front-End<span className="text-[#f97583]">&lt;/h2&gt;</span></span> },
+                        { n: 4, content: <span className="pl-4"><span className="text-[#f97583]">&lt;p</span> <span className="text-[#b392f0]">class</span>=<span className="text-[#9ecbff]">"description"</span><span className="text-[#f97583]">&gt;</span></span> },
+                        { n: 5, content: <span className="pl-8 text-[#79b8ff]">Learn directly in your browser with zero latency.</span> },
+                        { n: 6, content: <span className="pl-4"><span className="text-[#f97583]">&lt;/p&gt;</span></span> },
+                        { n: 7, content: <span className="pl-4"><span className="text-[#f97583]">&lt;button</span> <span className="text-[#b392f0]">class</span>=<span className="text-[#9ecbff]">"cta-btn"</span><span className="text-[#f97583]">&gt;</span>Continue<span className="text-[#f97583]">&lt;/button&gt;</span></span> },
+                        { n: 8, content: <span className="text-[#f97583]">&lt;/article&gt;</span> },
+                      ]
+                    : [
+                        { n: 1, content: <><span className="text-[#b392f0]">.promo-card</span> {"{"}</> },
+                        { n: 2, content: <span className="pl-4"><span className="text-[#79b8ff]">display</span>: <span className="text-[#9ecbff]">flex</span>;</span> },
+                        { n: 3, content: <span className="pl-4"><span className="text-[#79b8ff]">flex-direction</span>: <span className="text-[#9ecbff]">column</span>;</span> },
+                        { n: 4, content: <span className="pl-4"><span className="text-[#79b8ff]">gap</span>: <span className="text-[#9ecbff]">12px</span>;</span> },
+                        { n: 5, content: <span className="pl-4"><span className="text-[#79b8ff]">border-radius</span>: <span className="text-[#9ecbff]">16px</span>;</span> },
+                        { n: 6, content: <>{"}"}</> },
+                        { n: 7, content: <><span className="text-[#b392f0]">.cta-btn</span> {"{"}</> },
+                        { n: 8, content: <span className="pl-4"><span className="text-[#79b8ff]">border-radius</span>: <span className="text-[#9ecbff]">8px</span>; {"}"}</span> },
+                      ]
+                  ).map((line) => (
                     <div key={line.n} className="flex font-mono text-[12px] leading-7">
                       <span className="w-7 select-none text-[#505a7a]">{line.n}</span>
                       <span>{line.content}</span>
@@ -240,11 +291,16 @@ export function Landing() {
                 </div>
                 <div className="flex items-center justify-between pt-3">
                   <span className="text-body-sm text-[#8697C4]">Auto-saves instantly</span>
-                  <span className="run-cta flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-label-code-sm font-semibold text-white shadow-sm">
-                    <Icon name="play_arrow" className="text-[16px]" />
-                    Run Tests
+                  <button
+                    type="button"
+                    onClick={runTeaserTests}
+                    disabled={teaserTesting}
+                    className="run-cta flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-label-code-sm font-semibold text-white shadow-sm transition-transform active:scale-[0.98] disabled:opacity-80"
+                  >
+                    <Icon name={teaserTesting ? "hourglass_top" : "play_arrow"} className="text-[16px]" />
+                    {teaserTesting ? "Running…" : "Run Tests"}
                     <span className="ml-1 rounded bg-emerald-700/60 px-1 py-0.5 text-[10px] text-emerald-100">⌘↵</span>
-                  </span>
+                  </button>
                 </div>
               </div>
 
@@ -255,7 +311,14 @@ export function Landing() {
                       <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
                       <span className="text-body-sm font-medium text-on-surface">Live Preview</span>
                     </div>
-                    <Icon name="open_in_new" className="text-[18px]" />
+                    <Link
+                      to={startPath}
+                      aria-label="Open interactive workspace"
+                      title="Open interactive workspace"
+                      className="rounded p-0.5 text-outline transition-colors hover:bg-surface-container hover:text-primary"
+                    >
+                      <Icon name="open_in_new" className="text-[18px]" />
+                    </Link>
                   </div>
                   <div className="mt-space-md flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-lg shadow-md transition-all hover:shadow-lg">
                     <span className="self-start rounded-full bg-secondary-container px-2 py-0.5 font-jakarta text-label-pill uppercase text-on-secondary-container">
@@ -266,20 +329,32 @@ export function Landing() {
                       Learn directly in your browser with zero latency. Instant visual validation helps concepts stick
                       faster.
                     </p>
-                    <button
-                      type="button"
-                      className="mt-2 w-full rounded-lg bg-primary py-2 font-jakarta text-title-md text-on-primary transition-all duration-150 hover:bg-primary-container active:scale-[0.98]"
+                    <Link
+                      to={startPath}
+                      className="mt-2 block w-full rounded-lg bg-primary py-2 text-center font-jakarta text-title-md text-on-primary transition-all duration-150 hover:bg-primary-container active:scale-[0.98]"
                     >
                       Continue
-                    </button>
+                    </Link>
                   </div>
                 </div>
                 <div className="mt-4 flex items-center justify-between rounded-lg bg-emerald-50 p-space-sm text-emerald-900 shadow-sm">
                   <div className="flex items-center gap-2">
-                    <Icon name="check_circle" filled className="text-[20px] text-emerald-600" />
-                    <span className="text-body-sm font-semibold">Test Suite: 100% Passed</span>
+                    <Icon
+                      name={teaserTesting ? "hourglass_top" : "check_circle"}
+                      filled={!teaserTesting}
+                      className="text-[20px] text-emerald-600"
+                    />
+                    <span className="text-body-sm font-semibold">
+                      {teaserTesting
+                        ? "Running 3 Assertions…"
+                        : teaserRunCount > 0
+                          ? `Test Suite: 100% Passed (Run #${teaserRunCount})`
+                          : "Test Suite: 100% Passed"}
+                    </span>
                   </div>
-                  <span className="font-label-code-sm text-label-code-sm text-emerald-700">12ms</span>
+                  <span className="font-label-code-sm text-label-code-sm text-emerald-700">
+                    {teaserTesting ? "…" : "12ms"}
+                  </span>
                 </div>
               </div>
             </div>
@@ -350,10 +425,15 @@ export function Landing() {
           </Reveal>
 
           <div className="grid grid-cols-1 gap-space-lg md:grid-cols-2 lg:grid-cols-3">
-            {CURRICULUM.map((module, index) => (
+            {CURRICULUM.map((module, index) => {
+              const cardTarget =
+                user && isModuleUnlocked(user.progress, module)
+                  ? `/workspace/${module.challenges[0].id}`
+                  : "/roadmap";
+              return (
               <Reveal key={module.id} variant="pop" delay={(index % 3) * 70} className="h-full">
                 <Link
-                  to="/roadmap"
+                  to={cardTarget}
                   className="group flex h-full flex-col justify-between rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-metallic-hover"
                 >
                   <div>
@@ -396,7 +476,8 @@ export function Landing() {
                   </div>
                 </Link>
               </Reveal>
-            ))}
+              );
+            })}
 
             <Reveal variant="scale" delay={140} className="h-full">
               <div className="flex h-full flex-col justify-between rounded-2xl bg-gradient-to-br from-primary via-primary-container to-secondary p-space-xl text-on-primary shadow-lg transition-transform duration-200 hover:-translate-y-1">

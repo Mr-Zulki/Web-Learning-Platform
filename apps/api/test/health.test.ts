@@ -171,6 +171,106 @@ describe("GET /health - database connectivity", () => {
     }
   });
 
+  it("reports a complete production configuration without exposing secrets", async () => {
+    const config = loadEnv({
+      NODE_ENV: "test",
+      DATABASE_URL: "postgresql://healthuser:supersecret@db.internal:5432/postgres",
+      SUPABASE_URL: "https://demo.supabase.co"
+    });
+    const app = buildApp({
+      logger: false,
+      config,
+      health: {
+        database: { check: async () => ({ ok: true, durationMs: 1 }) },
+        config,
+        now: () => FIXED_TIME
+      }
+    });
+    try {
+      const response = await app.inject({ method: "GET", url: "/health/config" });
+
+      assert.equal(response.statusCode, 200);
+      assert.equal(response.headers["cache-control"], "no-store");
+      assert.equal(response.headers["www-authenticate"], undefined);
+      assert.deepEqual(response.json(), {
+        status: "ok",
+        environment: "test",
+        checks: {
+          databaseUrl: "configured",
+          supabaseUrl: "configured",
+          jwtVerification: "configured",
+          aiTutor: "missing"
+        },
+        timestamp: "2026-12-01T12:34:56.000Z"
+      });
+      assert.ok(!response.payload.includes("supersecret"));
+      assert.ok(!response.payload.includes("healthuser"));
+      assert.ok(!response.payload.includes("db.internal"));
+      assert.ok(!response.payload.includes("supabase.co"));
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("returns 503 with value-free missing checks when configuration is incomplete", async () => {
+    const config = loadEnv({ NODE_ENV: "test" });
+    const app = buildApp({
+      logger: false,
+      config,
+      health: {
+        database: { check: async () => ({ ok: true, durationMs: 1 }) },
+        config,
+        now: () => FIXED_TIME
+      }
+    });
+    try {
+      const response = await app.inject({ method: "GET", url: "/health/config" });
+
+      assert.equal(response.statusCode, 503);
+      const body = response.json();
+      assert.equal(body.status, "degraded");
+      assert.equal(body.environment, "test");
+      assert.deepEqual(body.checks, {
+        databaseUrl: "missing",
+        supabaseUrl: "missing",
+        jwtVerification: "missing",
+        aiTutor: "missing"
+      });
+      assert.equal(response.headers["cache-control"], "no-store");
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("accepts explicit JWKS URL and issuer as configured production auth", async () => {
+    const config = loadEnv({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/codecraft",
+      SUPABASE_JWKS_URL: "https://demo.supabase.co/auth/v1/.well-known/jwks.json",
+      SUPABASE_JWT_ISSUER: "https://demo.supabase.co/auth/v1"
+    });
+    const app = buildApp({
+      logger: false,
+      config,
+      health: {
+        database: { check: async () => ({ ok: true, durationMs: 1 }) },
+        config,
+        now: () => FIXED_TIME
+      }
+    });
+    try {
+      const response = await app.inject({ method: "GET", url: "/health/config" });
+      assert.equal(response.statusCode, 200);
+      const body = response.json();
+      assert.equal(body.status, "ok");
+      assert.equal(body.checks.jwtVerification, "configured");
+      assert.equal(body.checks.supabaseUrl, "missing");
+      assert.ok(!response.payload.includes("supabase.co"));
+    } finally {
+      await app.close();
+    }
+  });
+
   it("closes the shared database pool during application shutdown", async () => {
     initDb({
       databaseUrl: "postgresql://shutdown:check@127.0.0.1:59992/postgres",

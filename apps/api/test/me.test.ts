@@ -223,10 +223,36 @@ describe("Authenticated learning-data API", () => {
     }
   });
 
-  it("scopes plan changes to the verified caller and ignores body user ids", async () => {
-    const app = makeApp(repository);
+  it("blocks self-service plan upgrades when billing is disabled and scopes them when enabled", async () => {
+    const lockedApp = makeApp(repository);
     try {
-      const response = await app.inject({
+      const blocked = await lockedApp.inject({
+        method: "PATCH",
+        url: "/me",
+        headers: headers("alice"),
+        payload: { plan: "pro", userId: BOB_ID }
+      });
+
+      assert.equal(blocked.statusCode, 403);
+      assert.equal(blocked.json().code, "SELF_UPGRADE_DISABLED");
+
+      const alice = await lockedApp.inject({ method: "GET", url: "/me", headers: headers("alice") });
+      assert.equal(alice.json().user.plan, "free");
+    } finally {
+      await lockedApp.close();
+    }
+
+    const billingApp = buildApp({
+      config: loadEnv({
+        NODE_ENV: "test",
+        LOG_LEVEL: "silent",
+        BILLING_ENABLED: "true"
+      }),
+      auth: TEST_AUTH,
+      learning: repository
+    });
+    try {
+      const response = await billingApp.inject({
         method: "PATCH",
         url: "/me",
         headers: headers("alice"),
@@ -236,12 +262,12 @@ describe("Authenticated learning-data API", () => {
       assert.equal(response.statusCode, 200);
       assert.deepEqual(response.json(), { plan: "pro" });
 
-      const alice = await app.inject({ method: "GET", url: "/me", headers: headers("alice") });
-      const bob = await app.inject({ method: "GET", url: "/me", headers: headers("bob") });
+      const alice = await billingApp.inject({ method: "GET", url: "/me", headers: headers("alice") });
+      const bob = await billingApp.inject({ method: "GET", url: "/me", headers: headers("bob") });
       assert.equal(alice.json().user.plan, "pro");
       assert.equal(bob.json().user.plan, "free");
     } finally {
-      await app.close();
+      await billingApp.close();
     }
   });
 

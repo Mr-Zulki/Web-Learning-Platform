@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useStore } from "../lib/store";
+import { isSupabaseConfigured } from "../lib/supabase";
 import { ParallaxLayer, Reveal } from "../components/Reveal";
 import { Icon, Logo, Pill } from "../components/ui";
 
@@ -20,6 +21,11 @@ export function AuthPage() {
   const [busy, setBusy] = useState(false);
 
   const redirectTo = (location.state as { from?: string } | null)?.from ?? "/dashboard";
+
+  useEffect(() => {
+    const requested = params.get("mode") === "signup" ? "signup" : "signin";
+    setMode(requested);
+  }, [params]);
 
   useEffect(() => {
     if (signedIn) navigate(redirectTo, { replace: true });
@@ -65,12 +71,12 @@ export function AuthPage() {
 
         <div className="relative">
           <Reveal variant="left" delay={0}>
-            <div className="flex items-center gap-2">
+            <Link to="/" className="inline-flex items-center gap-2 transition-opacity hover:opacity-90" aria-label="CodeCraft home">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 backdrop-blur">
                 <Icon name="terminal" className="text-[20px]" />
               </span>
               <span className="font-jakarta text-title-md font-bold tracking-tight text-white">CodeCraft</span>
-            </div>
+            </Link>
           </Reveal>
         </div>
 
@@ -102,9 +108,10 @@ export function AuthPage() {
         </div>
 
         <div className="relative flex items-center justify-between text-body-sm text-white/60">
-          <span>© 2025 CodeCraft</span>
+          <span>© 2026 CodeCraft</span>
           <span className="flex items-center gap-1">
-            <Icon name="lock" className="text-[14px]" /> Local-first storage
+            <Icon name="lock" className="text-[14px]" />
+            {isSupabaseConfigured ? "Account-synced progress" : "Local-first storage"}
           </span>
         </div>
       </div>
@@ -152,7 +159,9 @@ export function AuthPage() {
             </h2>
             <p className="mt-1 text-body-md text-on-surface-variant">
               {mode === "signup"
-                ? "Free forever. Progress is saved in this browser."
+                ? isSupabaseConfigured
+                  ? "Free forever. Progress syncs to your account across browsers."
+                  : "Free forever. Progress is saved in this browser."
                 : "Pick up exactly where your last challenge left off."}
             </p>
 
@@ -253,7 +262,9 @@ export function AuthPage() {
             </button>
 
             <p className="mt-space-md text-center text-[11px] leading-4 text-outline">
-              Accounts and progress are stored locally in this browser. No data leaves your machine.
+              {isSupabaseConfigured
+                ? "Accounts and progress sync to your CodeCraft account, so you can sign in from any browser."
+                : "Local mode: authentication is not configured, so accounts and progress stay only in this browser."}
             </p>
             </div>
           </Reveal>

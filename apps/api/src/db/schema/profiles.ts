@@ -35,17 +35,13 @@ export const profiles = pgTable(
   (table) => [
     uniqueIndex("profiles_email_idx").on(table.email),
     check("profiles_plan_check", sql`${table.plan} IN ('free', 'pro')`),
-    // RLS: authenticated users may read and update only their own profile.
+    // RLS: authenticated users may only read their own profile via PostgREST.
+    // Profile updates (especially `plan`) happen strictly through trusted
+    // server-side paths so clients cannot self-escalate to Pro.
     pgPolicy("profiles_select_own", {
       for: "select",
       to: "authenticated",
       using: sql`auth.uid() = id`,
-    }),
-    pgPolicy("profiles_update_own", {
-      for: "update",
-      to: "authenticated",
-      using: sql`auth.uid() = id`,
-      withCheck: sql`auth.uid() = id`,
     }),
   ]
 ).enableRLS();

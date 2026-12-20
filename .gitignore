@@ -10,3 +10,4 @@ dist/
 docs/steps/*-backup.md
 load-tests/.bin/
 load-tests/.perf/
+.vercel/
