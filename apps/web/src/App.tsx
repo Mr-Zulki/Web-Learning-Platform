@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import type { ReactNode } from "react";
-import { MotionConfig } from "framer-motion";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { StoreProvider, useStore } from "./lib/store";
 import { AiTutorContextProvider } from "./lib/ai-context";
@@ -156,63 +155,64 @@ export default function App() {
     return <ConfigurationErrorScreen />;
   }
 
+  // MotionConfig intentionally omits reducedMotion="user": reduced-motion handling
+  // lives inside components/motion/Reveal.tsx via useReducedMotion() so OS reduced-motion
+  // users still get a crisp 0.2s opacity fade with zero movement instead of instant skips.
   return (
-    <MotionConfig reducedMotion="user">
-      <ErrorBoundary>
-        <StoreProvider>
-          <AiTutorContextProvider>
-            <BrowserRouter>
-              <ScrollToTop />
-              <AuthCallbackNavigator />
-              <AuthNoticeToast />
-              <Routes>
-                <Route path="/" element={<LandingRoute />} />
-                <Route path="/auth" element={<AuthPage />} />
-                <Route path="/pricing" element={<Pricing />} />
-                <Route
-                  path="/dashboard"
-                  element={
-                    <RequireAuth>
-                      <Dashboard />
-                    </RequireAuth>
-                  }
-                />
-                <Route
-                  path="/roadmap"
-                  element={
-                    <RequireAuth>
-                      <Roadmap />
-                    </RequireAuth>
-                  }
-                />
-                <Route
-                  path="/workspace"
-                  element={
-                    <RequireAuth>
-                      <Workspace />
-                    </RequireAuth>
-                  }
-                />
-                <Route
-                  path="/workspace/:challengeId"
-                  element={
-                    <RequireAuth>
-                      <Workspace />
-                    </RequireAuth>
-                  }
-                />
-                <Route path="/401" element={<ErrorPage status={401} />} />
-                <Route path="/403" element={<ErrorPage status={403} />} />
-                <Route path="/404" element={<ErrorPage status={404} />} />
-                <Route path="/429" element={<ErrorPage status={429} />} />
-                <Route path="/500" element={<ErrorPage status={500} />} />
-                <Route path="*" element={<ErrorPage status={404} />} />
-              </Routes>
-              <FloatingAiTutorHost />
-            </BrowserRouter>
-          </AiTutorContextProvider>
-        </StoreProvider>
-      </ErrorBoundary>
-    </MotionConfig>
+    <ErrorBoundary>
+      <StoreProvider>
+        <AiTutorContextProvider>
+          <BrowserRouter>
+            <ScrollToTop />
+            <AuthCallbackNavigator />
+            <AuthNoticeToast />
+            <Routes>
+              <Route path="/" element={<LandingRoute />} />
+              <Route path="/auth" element={<AuthPage />} />
+              <Route path="/pricing" element={<Pricing />} />
+              <Route
+                path="/dashboard"
+                element={
+                  <RequireAuth>
+                    <Dashboard />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/roadmap"
+                element={
+                  <RequireAuth>
+                    <Roadmap />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/workspace"
+                element={
+                  <RequireAuth>
+                    <Workspace />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/workspace/:challengeId"
+                element={
+                  <RequireAuth>
+                    <Workspace />
+                  </RequireAuth>
+                }
+              />
+              <Route path="/401" element={<ErrorPage status={401} />} />
+              <Route path="/403" element={<ErrorPage status={403} />} />
+              <Route path="/404" element={<ErrorPage status={404} />} />
+              <Route path="/429" element={<ErrorPage status={429} />} />
+              <Route path="/500" element={<ErrorPage status={500} />} />
+              <Route path="*" element={<ErrorPage status={404} />} />
+            </Routes>
+            <FloatingAiTutorHost />
+          </BrowserRouter>
+        </AiTutorContextProvider>
+      </StoreProvider>
+    </ErrorBoundary>
   );
 }

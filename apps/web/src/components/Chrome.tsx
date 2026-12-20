@@ -4,8 +4,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "../lib/store";
 import { useSoundPreference } from "../lib/sound";
-import { Reveal } from "./Reveal";
-import { ScrollProgress } from "./motion";
+import { Reveal, RevealGroup, ScrollProgress } from "./motion";
 import { Avatar, Icon, Logo, Pill } from "./ui";
 
 const NAV = [
@@ -310,14 +309,22 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
 
 export function SiteFooter() {
   return (
-    <footer className="w-full bg-surface-container-lowest shadow-[0_-2px_16px_rgba(61,82,160,0.04)]">
-      <Reveal variant="up">
-        <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-space-lg px-margin py-space-xl md:flex-row md:px-margin-desktop">
-          <div className="flex flex-wrap items-center justify-center gap-space-sm">
-            <Logo size="sm" />
-            <span className="text-body-sm text-outline">© 2026 CodeCraft. Professional Interactive Learning.</span>
-          </div>
-          <nav className="flex flex-wrap items-center justify-center gap-space-lg text-body-sm text-on-surface-variant" aria-label="Footer">
+    <footer className="w-full overflow-x-clip bg-surface-container-lowest shadow-[0_-2px_16px_rgba(61,82,160,0.04)]">
+      <RevealGroup
+        staggerChildren={0.12}
+        delayChildren={0.05}
+        viewport={{ once: true, amount: 0.2, margin: "0px 0px -20px 0px" }}
+        className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-space-lg px-margin py-space-xl md:flex-row md:px-margin-desktop"
+      >
+        <Reveal direction="up" className="flex flex-wrap items-center justify-center gap-space-sm">
+          <Logo size="sm" />
+          <span className="text-body-sm text-outline">© 2026 CodeCraft. Professional Interactive Learning.</span>
+        </Reveal>
+        <Reveal direction="up">
+          <nav
+            className="flex flex-wrap items-center justify-center gap-space-lg text-body-sm text-on-surface-variant"
+            aria-label="Footer"
+          >
             <Link className="cc-footer-link transition-colors hover:text-on-surface" to="/roadmap">
               Curriculum
             </Link>
@@ -331,8 +338,8 @@ export function SiteFooter() {
               Account
             </Link>
           </nav>
-        </div>
-      </Reveal>
+        </Reveal>
+      </RevealGroup>
     </footer>
   );
 }

@@ -213,6 +213,16 @@
     will-change: auto;
   }
 
+  /* Framer Motion pop-in reveals: hidden on first paint only when JS is enabled
+     (html.cc-js is added synchronously in index.html), so content stays visible if JS fails. */
+  html.cc-js .cc-motion-reveal[data-revealed="false"] {
+    opacity: 0;
+  }
+
+  .cc-motion-reveal {
+    transition: none;
+  }
+
   /* Animated progress bars that grow smoothly when their parent Reveal becomes visible */
   .cc-bar-grow {
     transform-origin: left center;

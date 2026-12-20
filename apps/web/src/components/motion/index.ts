@@ -1,5 +1,5 @@
-export { Reveal } from "./Reveal";
-export type { RevealProps, RevealVariant } from "./Reveal";
+export { Reveal, RevealGroup } from "./Reveal";
+export type { RevealProps, RevealGroupProps, RevealDirection, RevealTag } from "./Reveal";
 export { SplitText } from "./SplitText";
 export type { SplitTextProps, TextSegment } from "./SplitText";
 export { TiltCard } from "./TiltCard";

@@ -18,6 +18,7 @@ import {
   CountUp,
   Magnetic,
   Reveal,
+  RevealGroup,
   SplitText,
   Spotlight,
   TiltCard,
@@ -255,11 +256,11 @@ function TestimonialCard({
   const prefersReduced = useReducedMotion();
   const ref = useRef<HTMLDivElement | null>(null);
   const inView = useInView(ref, { once: true, amount: "some" });
-  const variant = index === 0 ? "left" : index === 1 ? "up" : "right";
+  const direction = index % 2 === 0 ? "left" : "right";
   const words = testimonial.quote.split(" ");
 
   return (
-    <Reveal variant={variant} delay={index * 0.08} className="h-full">
+    <Reveal direction={direction} className="h-full">
       <div
         ref={ref}
         className="flex h-full flex-col justify-between rounded-2xl bg-surface-container-lowest p-space-xl shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
@@ -517,7 +518,7 @@ export function Landing() {
 
         <div className="relative mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
           <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-            <Reveal variant="pop" trigger="mount" delay={0}>
+            <Reveal direction="down" trigger="mount" delay={0}>
               <div className="cc-badge-border mb-space-lg inline-flex shadow-sm transition-transform duration-200 hover:scale-105">
                 <div className="relative z-10 inline-flex items-center gap-space-xs rounded-full bg-surface-container-high px-space-md py-1.5">
                   <span className="text-body-sm">⚡</span>
@@ -584,37 +585,40 @@ export function Landing() {
               </Magnetic>
             </motion.div>
 
-            <Reveal variant="up" trigger="mount" delay={0.34}>
-              <div className="mt-space-xl flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-body-md text-on-surface-variant">
-                {STATS.map((stat, index) => (
-                  <div key={stat.label} className="flex items-center gap-2">
-                    {index > 0 && (
-                      <motion.span
-                        className="mr-6 hidden h-1.5 w-1.5 rounded-full bg-outline-variant sm:inline-block"
-                        animate={
-                          allStatsDone && !prefersReduced
-                            ? { scale: [1, 1.45, 1], opacity: [0.65, 1, 0.65] }
-                            : undefined
-                        }
-                        transition={{ duration: 2.2, repeat: Infinity, delay: index * 0.35, ease: "easeInOut" }}
-                      />
-                    )}
-                    <Icon name={stat.icon} filled className="text-[20px] text-secondary" />
-                    <span className="ml-1 font-jakarta text-headline-sm font-bold text-on-surface">
-                      <CountUp
-                        value={stat.value}
-                        decimals={stat.decimals}
-                        suffix={stat.suffix}
-                        formatCommas={stat.formatCommas}
-                        duration={1.3 + index * 0.15}
-                        onComplete={handleStatComplete}
-                      />
-                    </span>
-                    <span className="text-body-sm text-outline">{stat.label}</span>
-                  </div>
-                ))}
-              </div>
-            </Reveal>
+            <RevealGroup
+              trigger="mount"
+              staggerChildren={0.12}
+              delayChildren={0.28}
+              className="mt-space-xl flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-body-md text-on-surface-variant"
+            >
+              {STATS.map((stat, index) => (
+                <Reveal key={stat.label} direction="up" className="flex items-center gap-2">
+                  {index > 0 && (
+                    <motion.span
+                      className="mr-6 hidden h-1.5 w-1.5 rounded-full bg-outline-variant sm:inline-block"
+                      animate={
+                        allStatsDone && !prefersReduced
+                          ? { scale: [1, 1.45, 1], opacity: [0.65, 1, 0.65] }
+                          : undefined
+                      }
+                      transition={{ duration: 2.2, repeat: Infinity, delay: index * 0.35, ease: "easeInOut" }}
+                    />
+                  )}
+                  <Icon name={stat.icon} filled className="text-[20px] text-secondary" />
+                  <span className="ml-1 font-jakarta text-headline-sm font-bold text-on-surface">
+                    <CountUp
+                      value={stat.value}
+                      decimals={stat.decimals}
+                      suffix={stat.suffix}
+                      formatCommas={stat.formatCommas}
+                      duration={1.3 + index * 0.15}
+                      onComplete={handleStatComplete}
+                    />
+                  </span>
+                  <span className="text-body-sm text-outline">{stat.label}</span>
+                </Reveal>
+              ))}
+            </RevealGroup>
           </div>
 
           {/* IDE TEASER */}
@@ -918,17 +922,19 @@ export function Landing() {
       <section className="w-full overflow-x-clip bg-surface-container-low py-20">
         <div className="mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
           <div className="mx-auto max-w-3xl text-center">
-            <Reveal variant="fade">
+            <Reveal direction="up">
               <SectionLabel>Engineered for Accelerated Mastery</SectionLabel>
             </Reveal>
-            <SplitText
-              as="h2"
-              mode="lines"
-              lines={["Why Engineers Choose CodeCraft"]}
-              delay={0.08}
-              className="mt-2 font-jakarta text-headline-xl font-bold tracking-tight text-on-surface"
-            />
-            <Reveal variant="up" delay={0.18}>
+            <Reveal direction="up" delay={0.08}>
+              <SplitText
+                as="h2"
+                mode="lines"
+                lines={["Why Engineers Choose CodeCraft"]}
+                delay={0.05}
+                className="mt-2 font-jakarta text-headline-xl font-bold tracking-tight text-on-surface"
+              />
+            </Reveal>
+            <Reveal direction="up" delay={0.16}>
               <p className="mt-space-sm text-body-lg text-on-surface-variant">
                 Passive video lectures create tutorial friction. CodeCraft replaces passive consumption with active,
                 test-driven browser execution designed for modern software teams.
@@ -936,47 +942,49 @@ export function Landing() {
             </Reveal>
           </div>
 
-          <div className="mt-space-xl grid grid-cols-1 gap-space-lg md:grid-cols-3">
-            {FEATURES.map((feature, index) => {
-              const featureVariant = index === 0 ? "left" : index === 1 ? "pop" : "right";
-              return (
-                <Reveal key={feature.title} variant={featureVariant} delay={index * 0.08} className="h-full">
-                  <Spotlight className="h-full">
-                    <div className="group relative flex h-full flex-col justify-between rounded-2xl bg-surface-container-lowest p-space-xl shadow-md transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_24px_48px_-14px_rgba(61,82,160,0.22)]">
-                      <div className="flex flex-col">
-                        <motion.div
-                          className={`mb-space-lg flex h-14 w-14 items-center justify-center rounded-xl shadow-sm ${feature.tint}`}
-                          animate={prefersReduced ? undefined : { y: [0, -5, 0] }}
-                          transition={{
-                            duration: 3.4 + index * 0.4,
-                            repeat: Infinity,
-                            ease: "easeInOut",
-                            delay: index * 0.3,
-                          }}
-                          whileHover={prefersReduced ? undefined : { rotate: [0, -10, 6, 0], scale: 1.08 }}
-                        >
-                          <Icon name={feature.icon} filled className="text-[28px]" />
-                        </motion.div>
-                        <h3 className="font-jakarta text-headline-md font-semibold text-on-surface">
-                          {feature.title}
-                        </h3>
-                        <p className="mt-space-sm text-body-md leading-relaxed text-on-surface-variant">
-                          {feature.copy}
-                        </p>
-                      </div>
-                      <div className="mt-space-lg flex items-center gap-space-xs pt-space-md font-jakarta text-title-md text-primary">
-                        <span>{feature.footer}</span>
-                        <Icon
-                          name={feature.icon2}
-                          className="text-[18px] transition-transform duration-200 group-hover:translate-x-1.5"
-                        />
-                      </div>
+          <RevealGroup
+            staggerChildren={0.12}
+            delayChildren={0.05}
+            viewport={{ once: true, amount: 0.12, margin: "0px 0px -80px 0px" }}
+            className="mt-space-xl grid grid-cols-1 gap-space-lg md:grid-cols-3"
+          >
+            {FEATURES.map((feature, index) => (
+              <Reveal key={feature.title} direction="up" scale={0.96} className="h-full">
+                <Spotlight className="h-full">
+                  <div className="group relative flex h-full flex-col justify-between rounded-2xl bg-surface-container-lowest p-space-xl shadow-md transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_24px_48px_-14px_rgba(61,82,160,0.22)]">
+                    <div className="flex flex-col">
+                      <motion.div
+                        className={`mb-space-lg flex h-14 w-14 items-center justify-center rounded-xl shadow-sm ${feature.tint}`}
+                        animate={prefersReduced ? undefined : { y: [0, -5, 0] }}
+                        transition={{
+                          duration: 3.4 + index * 0.4,
+                          repeat: Infinity,
+                          ease: "easeInOut",
+                          delay: index * 0.3,
+                        }}
+                        whileHover={prefersReduced ? undefined : { rotate: [0, -10, 6, 0], scale: 1.08 }}
+                      >
+                        <Icon name={feature.icon} filled className="text-[28px]" />
+                      </motion.div>
+                      <h3 className="font-jakarta text-headline-md font-semibold text-on-surface">
+                        {feature.title}
+                      </h3>
+                      <p className="mt-space-sm text-body-md leading-relaxed text-on-surface-variant">
+                        {feature.copy}
+                      </p>
                     </div>
-                  </Spotlight>
-                </Reveal>
-              );
-            })}
-          </div>
+                    <div className="mt-space-lg flex items-center gap-space-xs pt-space-md font-jakarta text-title-md text-primary">
+                      <span>{feature.footer}</span>
+                      <Icon
+                        name={feature.icon2}
+                        className="text-[18px] transition-transform duration-200 group-hover:translate-x-1.5"
+                      />
+                    </div>
+                  </div>
+                </Spotlight>
+              </Reveal>
+            ))}
+          </RevealGroup>
         </div>
       </section>
 
@@ -985,21 +993,23 @@ export function Landing() {
         <div className="mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
           <div className="mb-space-xl flex flex-col justify-between gap-space-md md:flex-row md:items-end">
             <div>
-              <Reveal variant="fade">
+              <Reveal direction="up">
                 <SectionLabel className="text-primary">Frontend Engineering Track</SectionLabel>
               </Reveal>
-              <SplitText
-                as="h2"
-                mode="lines"
-                lines={[
-                  "From Markup to Modern",
-                  `JavaScript in ${CURRICULUM.length} Modules`,
-                ]}
-                delay={0.08}
-                className="mt-2 max-w-2xl font-jakarta text-headline-xl font-bold tracking-tight text-on-surface"
-              />
+              <Reveal direction="up" delay={0.08}>
+                <SplitText
+                  as="h2"
+                  mode="lines"
+                  lines={[
+                    "From Markup to Modern",
+                    `JavaScript in ${CURRICULUM.length} Modules`,
+                  ]}
+                  delay={0.05}
+                  className="mt-2 max-w-2xl font-jakarta text-headline-xl font-bold tracking-tight text-on-surface"
+                />
+              </Reveal>
             </div>
-            <Reveal variant="up" delay={0.18}>
+            <Reveal direction="up" delay={0.16}>
               <p className="max-w-md text-body-md text-on-surface-variant">
                 Each module pairs focused architecture principles with automated test suites matching production
                 frontend standards.
@@ -1007,14 +1017,19 @@ export function Landing() {
             </Reveal>
           </div>
 
-          <div className="grid grid-cols-1 gap-space-lg md:grid-cols-2 lg:grid-cols-3">
+          <RevealGroup
+            staggerChildren={0.08}
+            delayChildren={0.05}
+            viewport={{ once: true, amount: 0.05, margin: "0px 0px -80px 0px" }}
+            className="grid grid-cols-1 gap-space-lg md:grid-cols-2 lg:grid-cols-3"
+          >
             {CURRICULUM.map((module, index) => {
               const cardTarget =
                 user && isModuleUnlocked(user.progress, module)
                   ? `/workspace/${module.challenges[0].id}`
                   : "/roadmap";
               return (
-                <Reveal key={module.id} variant="pop" delay={index * 0.08} className="h-full">
+                <Reveal key={module.id} direction="up" className="h-full">
                   <TiltCard maxTilt={5} perspective={1000} className="h-full">
                     <Link
                       to={cardTarget}
@@ -1072,7 +1087,7 @@ export function Landing() {
               );
             })}
 
-            <Reveal variant="scale" delay={0.14} className="h-full">
+            <Reveal direction="scale" className="h-full">
               <div className="cc-conic-border h-full rounded-2xl shadow-lg transition-transform duration-200 hover:-translate-y-1">
                 <div className="relative z-10 flex h-full flex-col justify-between rounded-[calc(1rem-2px)] bg-gradient-to-br from-primary via-primary-container to-secondary p-space-xl text-on-primary">
                   <div>
@@ -1097,7 +1112,7 @@ export function Landing() {
                 </div>
               </div>
             </Reveal>
-          </div>
+          </RevealGroup>
         </div>
       </section>
 
@@ -1105,35 +1120,42 @@ export function Landing() {
       <section className="w-full overflow-x-clip bg-surface-container-low py-20">
         <div className="mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
           <div className="mx-auto mb-space-xl max-w-2xl text-center">
-            <Reveal variant="fade">
+            <Reveal direction="up">
               <SectionLabel>Engineering Velocity</SectionLabel>
             </Reveal>
-            <SplitText
-              as="h2"
-              mode="lines"
-              lines={["Trusted by 12,000+ Developers", "& Modern Teams"]}
-              delay={0.08}
-              className="mt-2 font-jakarta text-headline-xl font-bold tracking-tight text-on-surface"
-            />
-            <Reveal variant="up" delay={0.18}>
+            <Reveal direction="up" delay={0.08}>
+              <SplitText
+                as="h2"
+                mode="lines"
+                lines={["Trusted by 12,000+ Developers", "& Modern Teams"]}
+                delay={0.05}
+                className="mt-2 font-jakarta text-headline-xl font-bold tracking-tight text-on-surface"
+              />
+            </Reveal>
+            <Reveal direction="up" delay={0.16}>
               <p className="mt-space-sm text-body-lg text-on-surface-variant">
                 See how immediate feedback accelerates skill velocity from day one.
               </p>
             </Reveal>
           </div>
 
-          <div className="grid grid-cols-1 gap-space-lg md:grid-cols-3">
+          <RevealGroup
+            staggerChildren={0.12}
+            delayChildren={0.05}
+            viewport={{ once: true, amount: 0.12, margin: "0px 0px -80px 0px" }}
+            className="grid grid-cols-1 gap-space-lg md:grid-cols-3"
+          >
             {TESTIMONIALS.map((testimonial, index) => (
               <TestimonialCard key={testimonial.name} testimonial={testimonial} index={index} />
             ))}
-          </div>
+          </RevealGroup>
         </div>
       </section>
 
       {/* FINAL CTA */}
       <section className="w-full overflow-x-clip bg-surface py-20">
         <div className="mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
-          <Reveal variant="scale">
+          <Reveal direction="up">
             <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-primary via-primary-container to-secondary p-space-xl text-on-primary shadow-2xl md:p-16">
               <div
                 aria-hidden="true"
@@ -1147,13 +1169,15 @@ export function Landing() {
                 <div className="mb-space-md flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-white backdrop-blur-md">
                   <Icon name="terminal" className="text-[26px]" />
                 </div>
-                <SplitText
-                  as="h2"
-                  mode="lines"
-                  lines={["Ready to build your first website today?"]}
-                  className="font-jakarta text-headline-xl font-extrabold tracking-tight text-white"
-                />
-                <Reveal variant="up" delay={0.14}>
+                <Reveal direction="up" delay={0.06}>
+                  <SplitText
+                    as="h2"
+                    mode="lines"
+                    lines={["Ready to build your first website today?"]}
+                    className="font-jakarta text-headline-xl font-extrabold tracking-tight text-white"
+                  />
+                </Reveal>
+                <Reveal direction="up" delay={0.14}>
                   <p className="mt-space-sm max-w-lg text-body-lg text-white/90">
                     Join 12,500+ engineers writing clean, modern HTML and CSS with instant automated verification.
                   </p>
