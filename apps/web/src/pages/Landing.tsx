@@ -18,10 +18,7 @@ import {
   CountUp,
   Magnetic,
   Reveal,
-<<<<<<< HEAD
   RevealGroup,
-=======
->>>>>>> 374e5cf (feat: premium motion system for landing page)
   SplitText,
   Spotlight,
   TiltCard,
@@ -259,19 +256,11 @@ function TestimonialCard({
   const prefersReduced = useReducedMotion();
   const ref = useRef<HTMLDivElement | null>(null);
   const inView = useInView(ref, { once: true, amount: "some" });
-<<<<<<< HEAD
   const direction = index % 2 === 0 ? "left" : "right";
   const words = testimonial.quote.split(" ");
 
   return (
     <Reveal direction={direction} className="h-full">
-=======
-  const variant = index === 0 ? "left" : index === 1 ? "up" : "right";
-  const words = testimonial.quote.split(" ");
-
-  return (
-    <Reveal variant={variant} delay={index * 0.08} className="h-full">
->>>>>>> 374e5cf (feat: premium motion system for landing page)
       <div
         ref={ref}
         className="flex h-full flex-col justify-between rounded-2xl bg-surface-container-lowest p-space-xl shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
@@ -379,7 +368,6 @@ export function Landing() {
   const confettiTimerRef = useRef<number | null>(null);
 
   // IDE scroll-driven rise from rotateX(14deg) -> 0deg (perspective 1200px)
-<<<<<<< HEAD
   const heroBadgeRef = useRef<HTMLDivElement | null>(null);
   const heroBadgeInView = useInView(heroBadgeRef, { once: false, amount: "some" });
   const statsRowRef = useRef<HTMLDivElement | null>(null);
@@ -391,10 +379,6 @@ export function Landing() {
   const ideScrollRef = useRef<HTMLDivElement | null>(null);
   const ideInView = useInView(ideScrollRef, { once: true, amount: "some" });
   const ideLoopInView = useInView(ideScrollRef, { once: false, amount: "some" });
-=======
-  const ideScrollRef = useRef<HTMLDivElement | null>(null);
-  const ideInView = useInView(ideScrollRef, { once: true, amount: "some" });
->>>>>>> 374e5cf (feat: premium motion system for landing page)
   const { scrollYProgress: ideScrollProgress } = useScroll({
     target: ideScrollRef,
     offset: ["start 96%", "center 56%"],
@@ -539,7 +523,6 @@ export function Landing() {
     <div className="w-full overflow-x-clip bg-surface">
       {/* HERO */}
       <section className="relative w-full overflow-hidden bg-gradient-to-b from-surface via-surface-container-low to-surface pb-24 pt-12 md:pb-32 md:pt-16">
-<<<<<<< HEAD
         <AmbientBackground preset="heroFloat" driftDuration={8} />
 
         <div className="relative mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
@@ -550,14 +533,6 @@ export function Landing() {
                 data-in-view={!prefersReduced && heroBadgeInView ? "true" : "false"}
                 className="cc-badge-border mb-space-lg inline-flex shadow-sm transition-transform duration-200 hover:scale-105"
               >
-=======
-        <AmbientBackground />
-
-        <div className="relative mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
-          <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-            <Reveal variant="pop" trigger="mount" delay={0}>
-              <div className="cc-badge-border mb-space-lg inline-flex shadow-sm transition-transform duration-200 hover:scale-105">
->>>>>>> 374e5cf (feat: premium motion system for landing page)
                 <div className="relative z-10 inline-flex items-center gap-space-xs rounded-full bg-surface-container-high px-space-md py-1.5">
                   <span className="text-body-sm">⚡</span>
                   <span className="font-jakarta text-label-pill font-bold uppercase tracking-wider text-primary">
@@ -623,7 +598,6 @@ export function Landing() {
               </Magnetic>
             </motion.div>
 
-<<<<<<< HEAD
             <div ref={statsRowRef} className="mt-space-xl w-full">
               <RevealGroup
                 trigger="mount"
@@ -633,29 +607,15 @@ export function Landing() {
               >
                 {STATS.map((stat, index) => (
                   <Reveal key={stat.label} direction="up" className="flex items-center gap-2">
-=======
-            <Reveal variant="up" trigger="mount" delay={0.34}>
-              <div className="mt-space-xl flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-body-md text-on-surface-variant">
-                {STATS.map((stat, index) => (
-                  <div key={stat.label} className="flex items-center gap-2">
->>>>>>> 374e5cf (feat: premium motion system for landing page)
                     {index > 0 && (
                       <motion.span
                         className="mr-6 hidden h-1.5 w-1.5 rounded-full bg-outline-variant sm:inline-block"
                         animate={
-<<<<<<< HEAD
                           allStatsDone && statsRowInView && !prefersReduced
                             ? { scale: [1, 1.3, 1], opacity: [0.65, 1, 0.65] }
                             : undefined
                         }
                         transition={{ duration: 2, repeat: Infinity, delay: index * 0.3, ease: "easeInOut" }}
-=======
-                          allStatsDone && !prefersReduced
-                            ? { scale: [1, 1.45, 1], opacity: [0.65, 1, 0.65] }
-                            : undefined
-                        }
-                        transition={{ duration: 2.2, repeat: Infinity, delay: index * 0.35, ease: "easeInOut" }}
->>>>>>> 374e5cf (feat: premium motion system for landing page)
                       />
                     )}
                     <Icon name={stat.icon} filled className="text-[20px] text-secondary" />
@@ -692,7 +652,6 @@ export function Landing() {
               }
             >
               <TiltCard maxTilt={6} perspective={1200}>
-<<<<<<< HEAD
                 <div className="relative rounded-2xl">
                   {/* Breathing IDE border glow (opacity 0.4 -> 0.7, 4s loop, pauses off-screen) */}
                   {!prefersReduced && (
@@ -704,9 +663,6 @@ export function Landing() {
                     />
                   )}
                   <div className="relative w-full overflow-hidden rounded-2xl shadow-editor transition-shadow duration-300 hover:shadow-[0_28px_72px_-12px_rgba(19,23,34,0.42)]">
-=======
-                <div className="relative w-full overflow-hidden rounded-2xl shadow-editor transition-shadow duration-300 hover:shadow-[0_28px_72px_-12px_rgba(19,23,34,0.42)]">
->>>>>>> 374e5cf (feat: premium motion system for landing page)
                   <div className="flex w-full items-center justify-between bg-editor-base px-space-md py-3 shadow-sm">
                     <div className="flex items-center gap-space-sm">
                       <div className="flex items-center gap-1.5">
@@ -862,11 +818,7 @@ export function Landing() {
                         <div className="flex items-center justify-between pb-3 text-outline">
                           <div className="flex items-center gap-1.5">
                             <span className="relative flex h-2.5 w-2.5 items-center justify-center">
-<<<<<<< HEAD
                               {!prefersReduced && ideLoopInView && (
-=======
-                              {!prefersReduced && (
->>>>>>> 374e5cf (feat: premium motion system for landing page)
                                 <span
                                   aria-hidden="true"
                                   className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"
@@ -985,10 +937,7 @@ export function Landing() {
                     </div>
                   </div>
                 </div>
-<<<<<<< HEAD
                 </div>
-=======
->>>>>>> 374e5cf (feat: premium motion system for landing page)
               </TiltCard>
             </motion.div>
           </div>
@@ -999,7 +948,6 @@ export function Landing() {
       <section className="w-full overflow-x-clip bg-surface-container-low py-20">
         <div className="mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
           <div className="mx-auto max-w-3xl text-center">
-<<<<<<< HEAD
             <Reveal direction="up">
               <SectionLabel>Engineered for Accelerated Mastery</SectionLabel>
             </Reveal>
@@ -1013,19 +961,6 @@ export function Landing() {
               />
             </Reveal>
             <Reveal direction="up" delay={0.16}>
-=======
-            <Reveal variant="fade">
-              <SectionLabel>Engineered for Accelerated Mastery</SectionLabel>
-            </Reveal>
-            <SplitText
-              as="h2"
-              mode="lines"
-              lines={["Why Engineers Choose CodeCraft"]}
-              delay={0.08}
-              className="mt-2 font-jakarta text-headline-xl font-bold tracking-tight text-on-surface"
-            />
-            <Reveal variant="up" delay={0.18}>
->>>>>>> 374e5cf (feat: premium motion system for landing page)
               <p className="mt-space-sm text-body-lg text-on-surface-variant">
                 Passive video lectures create tutorial friction. CodeCraft replaces passive consumption with active,
                 test-driven browser execution designed for modern software teams.
@@ -1033,7 +968,6 @@ export function Landing() {
             </Reveal>
           </div>
 
-<<<<<<< HEAD
           <RevealGroup
             staggerChildren={0.1}
             delayChildren={0.05}
@@ -1071,54 +1005,10 @@ export function Landing() {
               </Reveal>
             ))}
           </RevealGroup>
-=======
-          <div className="mt-space-xl grid grid-cols-1 gap-space-lg md:grid-cols-3">
-            {FEATURES.map((feature, index) => {
-              const featureVariant = index === 0 ? "left" : index === 1 ? "pop" : "right";
-              return (
-                <Reveal key={feature.title} variant={featureVariant} delay={index * 0.08} className="h-full">
-                  <Spotlight className="h-full">
-                    <div className="group relative flex h-full flex-col justify-between rounded-2xl bg-surface-container-lowest p-space-xl shadow-md transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_24px_48px_-14px_rgba(61,82,160,0.22)]">
-                      <div className="flex flex-col">
-                        <motion.div
-                          className={`mb-space-lg flex h-14 w-14 items-center justify-center rounded-xl shadow-sm ${feature.tint}`}
-                          animate={prefersReduced ? undefined : { y: [0, -5, 0] }}
-                          transition={{
-                            duration: 3.4 + index * 0.4,
-                            repeat: Infinity,
-                            ease: "easeInOut",
-                            delay: index * 0.3,
-                          }}
-                          whileHover={prefersReduced ? undefined : { rotate: [0, -10, 6, 0], scale: 1.08 }}
-                        >
-                          <Icon name={feature.icon} filled className="text-[28px]" />
-                        </motion.div>
-                        <h3 className="font-jakarta text-headline-md font-semibold text-on-surface">
-                          {feature.title}
-                        </h3>
-                        <p className="mt-space-sm text-body-md leading-relaxed text-on-surface-variant">
-                          {feature.copy}
-                        </p>
-                      </div>
-                      <div className="mt-space-lg flex items-center gap-space-xs pt-space-md font-jakarta text-title-md text-primary">
-                        <span>{feature.footer}</span>
-                        <Icon
-                          name={feature.icon2}
-                          className="text-[18px] transition-transform duration-200 group-hover:translate-x-1.5"
-                        />
-                      </div>
-                    </div>
-                  </Spotlight>
-                </Reveal>
-              );
-            })}
-          </div>
->>>>>>> 374e5cf (feat: premium motion system for landing page)
         </div>
       </section>
 
       {/* CURRICULUM */}
-<<<<<<< HEAD
       <section ref={curriculumRef} id="curriculum" className="w-full overflow-x-clip bg-surface py-20">
         <div className="mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
           <div className="mb-space-xl flex flex-col justify-between gap-space-md md:flex-row md:items-end">
@@ -1140,27 +1030,6 @@ export function Landing() {
               </Reveal>
             </div>
             <Reveal direction="up" delay={0.16}>
-=======
-      <section id="curriculum" className="w-full overflow-x-clip bg-surface py-20">
-        <div className="mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
-          <div className="mb-space-xl flex flex-col justify-between gap-space-md md:flex-row md:items-end">
-            <div>
-              <Reveal variant="fade">
-                <SectionLabel className="text-primary">Frontend Engineering Track</SectionLabel>
-              </Reveal>
-              <SplitText
-                as="h2"
-                mode="lines"
-                lines={[
-                  "From Markup to Modern",
-                  `JavaScript in ${CURRICULUM.length} Modules`,
-                ]}
-                delay={0.08}
-                className="mt-2 max-w-2xl font-jakarta text-headline-xl font-bold tracking-tight text-on-surface"
-              />
-            </div>
-            <Reveal variant="up" delay={0.18}>
->>>>>>> 374e5cf (feat: premium motion system for landing page)
               <p className="max-w-md text-body-md text-on-surface-variant">
                 Each module pairs focused architecture principles with automated test suites matching production
                 frontend standards.
@@ -1180,11 +1049,7 @@ export function Landing() {
                   ? `/workspace/${module.challenges[0].id}`
                   : "/roadmap";
               return (
-<<<<<<< HEAD
                 <Reveal key={module.id} direction="up" className="h-full">
-=======
-                <Reveal key={module.id} variant="pop" delay={index * 0.08} className="h-full">
->>>>>>> 374e5cf (feat: premium motion system for landing page)
                   <TiltCard maxTilt={5} perspective={1000} className="h-full">
                     <Link
                       to={cardTarget}
@@ -1193,12 +1058,8 @@ export function Landing() {
                       <div>
                         <div className="mb-space-md flex items-center justify-between">
                           <span
-<<<<<<< HEAD
                             data-in-view={!prefersReduced && curriculumInView ? "true" : "false"}
                             className={`cc-lesson-shimmer rounded-md px-2.5 py-1 font-label-code-sm text-label-code-sm font-semibold ${
-=======
-                            className={`rounded-md px-2.5 py-1 font-label-code-sm text-label-code-sm font-semibold ${
->>>>>>> 374e5cf (feat: premium motion system for landing page)
                               index % 3 === 0
                                 ? "bg-primary-fixed text-primary"
                                 : index % 3 === 1
@@ -1247,17 +1108,12 @@ export function Landing() {
               );
             })}
 
-<<<<<<< HEAD
             <Reveal direction="scale" className="h-full">
               <div
                 ref={fastStartRef}
                 data-in-view={!prefersReduced && fastStartInView ? "true" : "false"}
                 className="cc-conic-border h-full rounded-2xl shadow-lg transition-transform duration-200 hover:-translate-y-1"
               >
-=======
-            <Reveal variant="scale" delay={0.14} className="h-full">
-              <div className="cc-conic-border h-full rounded-2xl shadow-lg transition-transform duration-200 hover:-translate-y-1">
->>>>>>> 374e5cf (feat: premium motion system for landing page)
                 <div className="relative z-10 flex h-full flex-col justify-between rounded-[calc(1rem-2px)] bg-gradient-to-br from-primary via-primary-container to-secondary p-space-xl text-on-primary">
                   <div>
                     <span className="rounded-full bg-white/20 px-2.5 py-1 font-jakarta text-label-pill uppercase tracking-wider text-white">
@@ -1273,10 +1129,7 @@ export function Landing() {
                   </div>
                   <Link
                     to={startPath}
-<<<<<<< HEAD
                     data-in-view={!prefersReduced && fastStartInView ? "true" : "false"}
-=======
->>>>>>> 374e5cf (feat: premium motion system for landing page)
                     className="cc-pulse-ring mt-space-xl flex w-full items-center justify-center gap-space-xs rounded-xl bg-white px-space-md py-3.5 font-jakarta text-title-md font-semibold text-primary shadow-md transition-all duration-150 hover:-translate-y-0.5 hover:bg-surface-bright active:scale-[0.98]"
                   >
                     <span>Launch Interactive Sandbox</span>
@@ -1293,7 +1146,6 @@ export function Landing() {
       <section className="w-full overflow-x-clip bg-surface-container-low py-20">
         <div className="mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
           <div className="mx-auto mb-space-xl max-w-2xl text-center">
-<<<<<<< HEAD
             <Reveal direction="up">
               <SectionLabel>Engineering Velocity</SectionLabel>
             </Reveal>
@@ -1307,32 +1159,10 @@ export function Landing() {
               />
             </Reveal>
             <Reveal direction="up" delay={0.16}>
-=======
-            <Reveal variant="fade">
-              <SectionLabel>Engineering Velocity</SectionLabel>
-            </Reveal>
-            <SplitText
-              as="h2"
-              mode="lines"
-              lines={["Trusted by 12,000+ Developers", "& Modern Teams"]}
-              delay={0.08}
-              className="mt-2 font-jakarta text-headline-xl font-bold tracking-tight text-on-surface"
-            />
-            <Reveal variant="up" delay={0.18}>
->>>>>>> 374e5cf (feat: premium motion system for landing page)
               <p className="mt-space-sm text-body-lg text-on-surface-variant">
                 See how immediate feedback accelerates skill velocity from day one.
               </p>
             </Reveal>
-<<<<<<< HEAD
-=======
-          </div>
-
-          <div className="grid grid-cols-1 gap-space-lg md:grid-cols-3">
-            {TESTIMONIALS.map((testimonial, index) => (
-              <TestimonialCard key={testimonial.name} testimonial={testimonial} index={index} />
-            ))}
->>>>>>> 374e5cf (feat: premium motion system for landing page)
           </div>
 
           <RevealGroup
@@ -1365,7 +1195,6 @@ export function Landing() {
                 <div className="mb-space-md flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-white backdrop-blur-md">
                   <Icon name="terminal" className="text-[26px]" />
                 </div>
-<<<<<<< HEAD
                 <Reveal direction="up" delay={0.06}>
                   <SplitText
                     as="h2"
@@ -1375,15 +1204,6 @@ export function Landing() {
                   />
                 </Reveal>
                 <Reveal direction="up" delay={0.14}>
-=======
-                <SplitText
-                  as="h2"
-                  mode="lines"
-                  lines={["Ready to build your first website today?"]}
-                  className="font-jakarta text-headline-xl font-extrabold tracking-tight text-white"
-                />
-                <Reveal variant="up" delay={0.14}>
->>>>>>> 374e5cf (feat: premium motion system for landing page)
                   <p className="mt-space-sm max-w-lg text-body-lg text-white/90">
                     Join 12,500+ engineers writing clean, modern HTML and CSS with instant automated verification.
                   </p>

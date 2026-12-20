@@ -380,13 +380,10 @@
     animation: cc-conic-spin 5.5s linear infinite;
   }
 
-<<<<<<< HEAD
   .cc-badge-border[data-in-view="false"]::before {
     animation-play-state: paused;
   }
 
-=======
->>>>>>> 374e5cf (feat: premium motion system for landing page)
   /* Fast-start card rotating conic gradient border */
   .cc-conic-border {
     position: relative;
@@ -413,7 +410,6 @@
     animation: cc-conic-spin 7.5s linear infinite;
   }
 
-<<<<<<< HEAD
   .cc-conic-border[data-in-view="false"]::before {
     animation-play-state: paused;
   }
@@ -444,8 +440,6 @@
     animation-play-state: paused;
   }
 
-=======
->>>>>>> 374e5cf (feat: premium motion system for landing page)
   /* Shimmering lesson tag on card hover */
   .cc-tag-shimmer {
     position: relative;
@@ -556,8 +550,6 @@
     pointer-events: none;
     animation: cc-soft-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   }
-<<<<<<< HEAD
-
   .cc-pulse-ring[data-in-view="false"]::before {
     animation-play-state: paused;
   }
@@ -766,8 +758,6 @@
     opacity: 0.65;
     transform: scale(1.06);
   }
-=======
->>>>>>> 374e5cf (feat: premium motion system for landing page)
 }
 
 @keyframes cc-gradient-sweep {
@@ -1003,7 +993,6 @@
   .cc-gradient-sweep,
   .cc-badge-border::before,
   .cc-conic-border::before,
-<<<<<<< HEAD
   .cc-border-shimmer::before,
   .cc-bar-shimmer,
   .cc-pulse-ring::before,
@@ -1012,15 +1001,11 @@
   .cc-loader-ring::before,
   .cc-loader-glow,
   .cc-chart-pulse,
-=======
-  .cc-pulse-ring::before,
->>>>>>> 374e5cf (feat: premium motion system for landing page)
   .cc-input-glow:focus-within::before,
   .group:hover .cc-tag-shimmer::after {
     animation: none !important;
   }
 
-<<<<<<< HEAD
   .cc-skeleton {
     animation: none !important;
     background-image: none !important;
@@ -1035,9 +1020,6 @@
   .cc-pulse-ring::before,
   .cc-lesson-shimmer::after,
   .cc-footer-glow::before {
-=======
-  .cc-pulse-ring::before {
->>>>>>> 374e5cf (feat: premium motion system for landing page)
     display: none !important;
   }
 
