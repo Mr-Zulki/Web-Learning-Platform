@@ -17,17 +17,26 @@ import type { EditorFiles, Plan } from "./types";
  */
 
 export type SyncOp =
-  | { opId: string; userId: string; kind: "run"; input: RecordRunRequest }
-  | { opId: string; userId: string; kind: "time"; seconds: number }
-  | { opId: string; userId: string; kind: "draft"; challengeId: string; files: EditorFiles }
-  | { opId: string; userId: string; kind: "draft-reset"; challengeId: string }
-  | { opId: string; userId: string; kind: "plan"; plan: Plan };
+  | { opId: string; userId: string; kind: "run"; input: RecordRunRequest; attempts?: number }
+  | { opId: string; userId: string; kind: "time"; seconds: number; attempts?: number }
+  | {
+      opId: string;
+      userId: string;
+      kind: "draft";
+      challengeId: string;
+      files: EditorFiles;
+      attempts?: number;
+    }
+  | { opId: string; userId: string; kind: "draft-reset"; challengeId: string; attempts?: number }
+  | { opId: string; userId: string; kind: "plan"; plan: Plan; attempts?: number };
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
-export type NewSyncOp = DistributiveOmit<SyncOp, "opId">;
+export type NewSyncOp = DistributiveOmit<SyncOp, "opId" | "attempts">;
 
 const QUEUE_KEY = "codecraft.sync-queue.v1";
+/** Bounded retries for a missing API route (likely an undeployed backend). */
+export const MAX_ROUTE_MISSING_ATTEMPTS = 20;
 
 function createOpId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -43,7 +52,8 @@ function isSyncOp(value: unknown): value is SyncOp {
     typeof op.opId === "string" &&
     typeof op.userId === "string" &&
     typeof op.kind === "string" &&
-    ["run", "time", "draft", "draft-reset", "plan"].includes(op.kind)
+    ["run", "time", "draft", "draft-reset", "plan"].includes(op.kind) &&
+    (op.attempts === undefined || typeof op.attempts === "number")
   );
 }
 
@@ -108,12 +118,36 @@ export function listSyncOps(userId: string): SyncOp[] {
   return readQueue().filter((op) => op.userId === userId);
 }
 
-function isPermanentFailure(error: unknown): boolean {
+export function isPermanentFailure(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const status = (error as { status?: unknown }).status;
   if (typeof status !== "number") return false;
-  // 401 is recoverable after a token refresh; 429 and 5xx are transient.
-  return status >= 400 && status < 500 && status !== 401 && status !== 429;
+  // 401 is recoverable after a token refresh; 408, 429, and 5xx are transient.
+  // 404 is handled separately with a bounded retry budget because it usually
+  // means the API route is missing or not deployed yet.
+  return (
+    status >= 400 &&
+    status < 500 &&
+    status !== 401 &&
+    status !== 404 &&
+    status !== 408 &&
+    status !== 429
+  );
+}
+
+export function isRouteMissingFailure(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  return (error as { status?: unknown }).status === 404;
+}
+
+function recordFailedAttempt(opId: string): number {
+  const queue = readQueue();
+  const target = queue.find((op) => op.opId === opId);
+  if (!target) return 1;
+  const attempts = (target.attempts ?? 0) + 1;
+  target.attempts = attempts;
+  writeQueue(queue);
+  return attempts;
 }
 
 /**
@@ -121,18 +155,25 @@ function isPermanentFailure(error: unknown): boolean {
  *
  * Successful or permanently-invalid operations are removed. A transient
  * failure stops the flush so the remaining operations survive a refresh and
- * are retried on the next reconnect/visibility change.
+ * are retried on the next reconnect/visibility change. Repeated 404 responses
+ * (a missing API route) are retried up to MAX_ROUTE_MISSING_ATTEMPTS and then
+ * dropped so a bad deployment cannot retry forever.
  */
 export async function flushSyncQueue(
   userId: string,
   send: (op: SyncOp) => Promise<void>
 ): Promise<void> {
+  // Tracks operations already handled in this call so a failure to persist a
+  // removal cannot make the outer loop resend the same operation forever.
+  const handled = new Set<string>();
+
   for (;;) {
-    const pending = listSyncOps(userId);
+    const pending = listSyncOps(userId).filter((op) => !handled.has(op.opId));
     if (pending.length === 0) return;
 
     let progressed = false;
     for (const op of pending) {
+      handled.add(op.opId);
       try {
         await send(op);
         removeOp(op.opId);
@@ -143,6 +184,18 @@ export async function flushSyncQueue(
           progressed = true;
           console.warn("CodeCraft dropped an invalid queued sync operation.", error);
           continue;
+        }
+        if (isRouteMissingFailure(error)) {
+          const attempts = recordFailedAttempt(op.opId);
+          if (attempts >= MAX_ROUTE_MISSING_ATTEMPTS) {
+            removeOp(op.opId);
+            progressed = true;
+            console.warn(
+              "CodeCraft dropped a queued sync operation after repeated 404 responses.",
+              error
+            );
+            continue;
+          }
         }
         return;
       }

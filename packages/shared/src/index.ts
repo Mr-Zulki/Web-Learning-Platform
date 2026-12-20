@@ -13,3 +13,4 @@ export * from "./activity.js";
 export * from "./curriculum.js";
 export * from "./api.js";
 export * from "./sync.js";
+export * from "./entitlements.js";

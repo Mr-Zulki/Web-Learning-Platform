@@ -16,6 +16,8 @@ import {
   formatDraftStorageKey,
   isApiErrorResponse,
   isApiSuccessResponse,
+  buildPlanEntitlements,
+  hasFeatureEntitlement,
   type User,
   type UserProfile,
   type UserProgress,
@@ -117,6 +119,26 @@ describe("@codecraft/shared - API Envelope Contracts", () => {
     assert.equal(isApiErrorResponse({ statusCode: 404 }), false);
     assert.equal(isApiErrorResponse(null), false);
     assert.equal(isApiErrorResponse("error"), false);
+  });
+
+  it("computes Free vs Pro entitlements accurately", () => {
+    const free = buildPlanEntitlements("free", { freeDailyLimit: 4, proDailyLimit: 40 });
+    assert.equal(free.plan, "free");
+    assert.equal(free.aiDailyLimit, 4);
+    assert.equal(hasFeatureEntitlement(free, "core_curriculum"), true);
+    assert.equal(hasFeatureEntitlement(free, "basic_analytics"), true);
+    assert.equal(hasFeatureEntitlement(free, "ai_tutor"), true);
+    assert.equal(hasFeatureEntitlement(free, "ai_code_review"), false);
+    assert.equal(hasFeatureEntitlement(free, "personalized_roadmap"), false);
+    assert.equal(hasFeatureEntitlement(free, "detailed_analytics"), false);
+
+    const pro = buildPlanEntitlements("pro", { freeDailyLimit: 4, proDailyLimit: 40 });
+    assert.equal(pro.plan, "pro");
+    assert.equal(pro.aiDailyLimit, 40);
+    assert.equal(hasFeatureEntitlement(pro, "ai_code_review"), true);
+    assert.equal(hasFeatureEntitlement(pro, "personalized_roadmap"), true);
+    assert.equal(hasFeatureEntitlement(pro, "detailed_analytics"), true);
+    assert.equal(hasFeatureEntitlement(pro, "advanced_challenges"), true);
   });
 
   it("correctly identifies ApiSuccessResponse payloads", () => {

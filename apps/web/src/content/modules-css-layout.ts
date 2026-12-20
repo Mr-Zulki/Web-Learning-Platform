@@ -40,11 +40,11 @@ export const cssLayoutChallenges: Challenge[] = [
     <a href="#docs">Docs</a>
     <a href="#blog">Blog</a>
   </nav>
-  <main class="site-main">
+  <main id="docs" class="site-main">
     <h2>Named areas</h2>
     <p>Place each region by name instead of chasing source order.</p>
   </main>
-  <aside class="site-aside">
+  <aside id="blog" class="site-aside">
     <h2>Tip</h2>
     <p>Start with the sketch, then name the cells.</p>
   </aside>
@@ -106,11 +106,11 @@ export const cssLayoutChallenges: Challenge[] = [
     <a href="#docs">Docs</a>
     <a href="#blog">Blog</a>
   </nav>
-  <main class="site-main">
+  <main id="docs" class="site-main">
     <h2>Named areas</h2>
     <p>Place each region by name instead of chasing source order.</p>
   </main>
-  <aside class="site-aside">
+  <aside id="blog" class="site-aside">
     <h2>Tip</h2>
     <p>Start with the sketch, then name the cells.</p>
   </aside>

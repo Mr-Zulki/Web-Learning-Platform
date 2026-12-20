@@ -14,6 +14,8 @@ import { bestStreak, computeStreak, todayKey } from "./stats";
 import {
   clearAuthParamsFromUrl,
   clearInitialAuthCallback,
+  isProductionConfigError,
+  isSupabaseConfigured,
   peekInitialAuthCallback,
   supabase,
   type AuthCallbackInfo
@@ -47,6 +49,8 @@ export type AuthNotice = {
 type StoreValue = {
   user: User | null;
   signedIn: boolean;
+  /** True when the signed-in user's data comes from the server account. */
+  cloudSync: boolean;
   /** False only while the initial Supabase session lookup is in flight. */
   authReady: boolean;
   meLoading: boolean;
@@ -191,7 +195,7 @@ function mapAuthError(message: string): string {
     return "An account with that email already exists.";
   }
   if (lower.includes("rate limit") || lower.includes("too many") || lower.includes("429")) {
-    return "Too many signup or email requests. Please wait before trying again.";
+    return "Too many authentication attempts. Please wait a moment before trying again.";
   }
   if (lower.includes("password")) return "Passwords need at least 8 characters.";
   if (lower.includes("email") || lower.includes("invalid_email")) {
@@ -304,7 +308,8 @@ function applyQueuedOps(snapshot: MeResponse, userId: string): MeResponse {
         break;
       }
       case "plan":
-        next = { ...next, user: { ...next.user, plan: op.plan } };
+        // Plan entitlements are strictly server-authoritative; ignore any legacy
+        // or tampered client-side queued plan op.
         break;
     }
   }
@@ -325,28 +330,30 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
   const clearCallbackRedirectTo = useCallback(() => setCallbackRedirectTo(null), []);
 
   const activeUserId = sessionUser?.id ?? null;
+  // Local/demo fallback is only available outside a misconfigured production build.
+  const localModeAllowed = !isProductionConfigError;
 
   // Legacy/demo mode keeps the original local account and demo experience.
   // Authenticated (Supabase) users never read or write learning data here.
   useEffect(() => {
     // Authenticated users never persist learning data locally; this key is
     // only the legacy/demo experience and the visual-test fixture.
-    if (activeUserId) return;
+    if (activeUserId || !localModeAllowed) return;
     try {
       localStorage.setItem(DB_KEY, JSON.stringify(db));
     } catch {
       // Storage full or unavailable — keep the in-memory session working.
     }
-  }, [db, activeUserId]);
+  }, [db, activeUserId, localModeAllowed]);
 
   useEffect(() => {
-    if (activeUserId) return;
+    if (activeUserId || !localModeAllowed) return;
     try {
       localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
     } catch {
       // ignore
     }
-  }, [drafts, activeUserId]);
+  }, [drafts, activeUserId, localModeAllowed]);
 
   useEffect(() => {
     const client = supabase;
@@ -538,7 +545,9 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
       return activeUserId ? applyQueuedOps(snapshot, activeUserId) : snapshot;
     },
     enabled: Boolean(activeUserId),
-    staleTime: Infinity,
+    // Server data is authoritative. Refetch on focus so another browser's
+    // newer writes are not hidden by an endless client cache.
+    staleTime: 0,
     gcTime: 30 * 60 * 1000,
     retry: (failureCount, error) => {
       if (failureCount >= 2) return false;
@@ -556,6 +565,7 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
   useEffect(() => {
     const previous = previousUserId.current;
     if (previous && previous !== activeUserId) {
+      void queryClient.cancelQueries({ queryKey: ["me", previous] });
       queryClient.removeQueries({ queryKey: ["me", previous] });
     }
     previousUserId.current = activeUserId;
@@ -565,6 +575,7 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!(meQuery.error instanceof ApiRequestError) || meQuery.error.status !== 401) return;
     setSessionUser(null);
+    void queryClient.cancelQueries({ queryKey: ["me"] });
     queryClient.removeQueries({ queryKey: ["me"] });
     void supabase?.auth.signOut().catch(() => undefined);
   }, [meQuery.error, queryClient]);
@@ -600,7 +611,7 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
             await api.deleteDraft(op.challengeId);
             return;
           case "plan":
-            await api.updatePlan(op.plan);
+            // Never replay self-service plan upgrades from client storage.
             return;
         }
       }).finally(() => {
@@ -614,15 +625,22 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
   );
 
   const localUser = useMemo(() => {
-    if (!db.sessionId) return null;
+    if (!localModeAllowed || !db.sessionId) return null;
     const record = db.users.find((candidate) => candidate.id === db.sessionId);
     if (!record) return null;
     const { passwordHash: _passwordHash, ...rest } = record;
     return rest;
-  }, [db]);
+  }, [db, localModeAllowed]);
 
-  const user = activeUserId ? meQuery.data?.user ?? null : localUser;
-  const remoteDrafts = meQuery.data?.drafts ?? {};
+  // Cloud sync is true only for a verified Supabase session. Local/demo users
+  // and misconfigured builds can never report cloud sync.
+  const cloudSync = Boolean(activeUserId && supabase && isSupabaseConfigured);
+  const user = activeUserId
+    ? cloudSync
+      ? meQuery.data?.user ?? null
+      : null
+    : localUser;
+  const remoteDrafts = cloudSync ? meQuery.data?.drafts ?? {} : {};
 
   useEffect(() => {
     if (!activeUserId || !meQuery.data) return;
@@ -672,6 +690,9 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
 
   const signUp = useCallback(
     async (name: string, email: string, password: string): Promise<AuthResult> => {
+      if (isProductionConfigError) {
+        return { ok: false, error: "Authentication is not configured in this deployment." };
+      }
       const cleanName = name.trim();
       const cleanEmail = email.trim().toLowerCase();
       const validation = validateSignUp(cleanName, cleanEmail, password);
@@ -743,6 +764,9 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<AuthResult> => {
+      if (isProductionConfigError) {
+        return { ok: false, error: "Authentication is not configured in this deployment." };
+      }
       const cleanEmail = email.trim().toLowerCase();
       if (!cleanEmail) return { ok: false, error: "Enter your email address." };
       if (!password) return { ok: false, error: "Enter your password." };
@@ -771,7 +795,7 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
   );
 
   const signInAsGuest = useCallback(() => {
-    if (activeUserId) return;
+    if (activeUserId || isProductionConfigError) return;
     setDb((previous) => {
       const demo = previous.users.find((candidate) => candidate.email === "sarah@codecraft.dev") ?? createDemoUser();
       const users = previous.users.some((candidate) => candidate.id === demo.id)
@@ -786,6 +810,9 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
       void supabase.auth.signOut().catch(() => undefined);
     }
     setSessionUser(null);
+    // Cancel in-flight account reads and drop every cached account snapshot so
+    // a later user can never receive the previous user's data.
+    void queryClient.cancelQueries({ queryKey: ["me"] });
     queryClient.removeQueries({ queryKey: ["me"] });
     setDb((previous) => ({ ...previous, sessionId: null }));
   }, [activeUserId, queryClient]);
@@ -793,17 +820,12 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
   const setPlan = useCallback(
     (plan: Plan) => {
       if (activeUserId) {
-        updateRemoteData(activeUserId, (data) => ({
-          ...data,
-          user: { ...data.user, plan }
-        }));
-        enqueueSync({ userId: activeUserId, kind: "plan", plan });
-        void flush(activeUserId);
+        // Cloud plans are server-authoritative; never optimistically fake an upgrade.
         return;
       }
       updateCurrentUser((record) => ({ ...record, plan }));
     },
-    [activeUserId, flush, updateCurrentUser, updateRemoteData]
+    [activeUserId, updateCurrentUser]
   );
 
   const recordRun = useCallback(
@@ -931,6 +953,7 @@ function StoreProviderInner({ children }: { children: ReactNode }) {
   const value: StoreValue = {
     user,
     signedIn: activeUserId ? true : Boolean(localUser),
+    cloudSync,
     authReady,
     meLoading,
     meError,

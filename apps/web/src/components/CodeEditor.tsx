@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { highlight } from "../lib/highlight";
+import { useStore } from "../lib/store";
 import type { EditorFiles } from "../lib/types";
 import { Icon, Kbd } from "./ui";
 
@@ -29,6 +30,7 @@ export function CodeEditor({
   onRun: () => void;
   running: boolean;
 }) {
+  const { cloudSync } = useStore();
   const [tab, setTab] = useState<Tab>(() => (files.js !== undefined ? "js" : "css"));
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [scrollTop, setScrollTop] = useState(0);
@@ -185,7 +187,11 @@ export function CodeEditor({
 
       <div className="flex items-center justify-between border-t border-white/5 bg-editor-surface px-space-md py-2">
         <span className="font-label-code-sm text-[11px] text-[#8F9DBA]">
-          {running ? "Running assertions…" : "Auto-saves to this browser"}
+          {running
+            ? "Running assertions…"
+            : cloudSync
+              ? "Auto-saves to your account"
+              : "Auto-saves to this browser"}
         </span>
         <button
           type="button"

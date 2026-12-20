@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
+import { deriveIssuer, deriveJwksUrl } from "../auth/jwks.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // In src/config or dist/config, packageRoot is 2 levels up
@@ -55,6 +56,56 @@ export interface EnvConfig {
   readonly SUPABASE_JWKS_URL?: string;
   readonly SUPABASE_JWT_ISSUER?: string;
   readonly SUPABASE_JWT_AUDIENCE: string;
+  readonly TRUST_PROXY: boolean;
+  readonly RATE_LIMIT_MAX_REQUESTS: number;
+  readonly RATE_LIMIT_WINDOW_MS: number;
+  readonly BILLING_ENABLED: boolean;
+  readonly GROQ_API_KEY?: string;
+  readonly GROQ_MODEL: string;
+  readonly AI_TIMEOUT_MS: number;
+  readonly AI_FREE_DAILY_LIMIT: number;
+  readonly AI_PRO_DAILY_LIMIT: number;
+  readonly AI_RATE_LIMIT_PER_MINUTE: number;
+}
+
+export type ConfigCheckState = "configured" | "missing";
+
+export interface ConfigHealthReport {
+  readonly status: "ok" | "degraded";
+  readonly environment: NodeEnv;
+  readonly checks: {
+    readonly databaseUrl: ConfigCheckState;
+    readonly supabaseUrl: ConfigCheckState;
+    readonly jwtVerification: ConfigCheckState;
+    readonly aiTutor: ConfigCheckState;
+  };
+}
+
+/**
+ * Safe, value-free configuration report for health checks.
+ *
+ * It exposes only whether required settings are present. URLs, usernames,
+ * passwords, and keys are never included.
+ */
+export function buildConfigHealth(config: EnvConfig): ConfigHealthReport {
+  const jwksUrl =
+    config.SUPABASE_JWKS_URL || (config.SUPABASE_URL ? deriveJwksUrl(config.SUPABASE_URL) : null);
+  const issuer =
+    config.SUPABASE_JWT_ISSUER || (config.SUPABASE_URL ? deriveIssuer(config.SUPABASE_URL) : null);
+  const aiConfigured = Boolean(config.GROQ_API_KEY);
+  const checks = Object.freeze({
+    databaseUrl: config.DATABASE_URL ? "configured" : "missing",
+    supabaseUrl: config.SUPABASE_URL ? "configured" : "missing",
+    jwtVerification: jwksUrl && issuer ? "configured" : "missing",
+    aiTutor: aiConfigured ? "configured" : "missing"
+  }) as ConfigHealthReport["checks"];
+  const healthy = checks.databaseUrl === "configured" && checks.jwtVerification === "configured";
+
+  return Object.freeze({
+    status: healthy ? "ok" : "degraded",
+    environment: config.NODE_ENV,
+    checks
+  });
 }
 
 export function parsePort(rawPort: string | undefined, defaultPort = 4000): number {
@@ -185,6 +236,46 @@ export function parseLogLevel(rawLevel: string | undefined, nodeEnv: NodeEnv): L
   );
 }
 
+function parseBoolean(rawValue: string | undefined, defaultValue = false): boolean {
+  if (rawValue === undefined || rawValue.trim() === "") return defaultValue;
+  const normalized = rawValue.trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(normalized)) return true;
+  if (["0", "false", "no", "off"].includes(normalized)) return false;
+  return defaultValue;
+}
+
+function parseNonNegativeInt(
+  rawValue: string | undefined,
+  defaultValue: number,
+  varName: string
+): number {
+  if (rawValue === undefined || rawValue.trim() === "") return defaultValue;
+  const parsed = Number(rawValue);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new Error(
+      `Invalid ${varName} configuration: "${rawValue}". Expected a non-negative integer.`
+    );
+  }
+  return parsed;
+}
+
+export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
+const GROQ_MODEL_PATTERN = /^[A-Za-z0-9._/:+-]{1,120}$/;
+const MAX_AI_TIMEOUT_MS = 120_000;
+
+export function parseGroqModel(rawModel: string | undefined): string {
+  if (!rawModel || rawModel.trim() === "") {
+    return DEFAULT_GROQ_MODEL;
+  }
+  const trimmed = rawModel.trim();
+  if (!GROQ_MODEL_PATTERN.test(trimmed)) {
+    throw new Error(
+      `Invalid GROQ_MODEL configuration: "${trimmed}". Expected a valid Groq model identifier.`
+    );
+  }
+  return trimmed;
+}
+
 export function loadEnv(envSource: NodeJS.ProcessEnv = process.env): EnvConfig {
   const nodeEnv = parseNodeEnv(envSource.NODE_ENV);
   const host =
@@ -237,6 +328,61 @@ export function loadEnv(envSource: NodeJS.ProcessEnv = process.env): EnvConfig {
       ? envSource.SUPABASE_JWT_AUDIENCE.trim()
       : "authenticated";
 
+  const trustProxy = parseBoolean(envSource.TRUST_PROXY, false);
+  const rateLimitMaxRequests = parsePositiveInt(
+    envSource.RATE_LIMIT_MAX_REQUESTS,
+    120,
+    "RATE_LIMIT_MAX_REQUESTS"
+  );
+  const rateLimitWindowMs = parsePositiveInt(
+    envSource.RATE_LIMIT_WINDOW_MS,
+    60_000,
+    "RATE_LIMIT_WINDOW_MS"
+  );
+  const billingEnabled = parseBoolean(envSource.BILLING_ENABLED, false);
+  const groqApiKey =
+    envSource.GROQ_API_KEY && envSource.GROQ_API_KEY.trim() !== ""
+      ? envSource.GROQ_API_KEY.trim()
+      : undefined;
+  const groqModel = parseGroqModel(envSource.GROQ_MODEL);
+  const aiTimeoutMs = parsePositiveInt(envSource.AI_TIMEOUT_MS, 25_000, "AI_TIMEOUT_MS");
+  if (aiTimeoutMs > MAX_AI_TIMEOUT_MS) {
+    throw new Error(
+      `Invalid AI_TIMEOUT_MS configuration: "${aiTimeoutMs}". Expected a value <= ${MAX_AI_TIMEOUT_MS}.`
+    );
+  }
+  const aiFreeDailyLimit = parseNonNegativeInt(
+    envSource.AI_FREE_DAILY_LIMIT,
+    5,
+    "AI_FREE_DAILY_LIMIT"
+  );
+  const aiProDailyLimit = parseNonNegativeInt(
+    envSource.AI_PRO_DAILY_LIMIT,
+    50,
+    "AI_PRO_DAILY_LIMIT"
+  );
+  const aiRateLimitPerMinute = parsePositiveInt(
+    envSource.AI_RATE_LIMIT_PER_MINUTE,
+    10,
+    "AI_RATE_LIMIT_PER_MINUTE"
+  );
+
+  // Production must fail at startup instead of running with missing persistence
+  // or authentication. Development and tests keep the permissive local mode.
+  if (nodeEnv === "production") {
+    const missing: string[] = [];
+    if (!databaseUrl) missing.push("DATABASE_URL");
+    const authConfigured = Boolean(supabaseUrl || (supabaseJwksUrl && supabaseJwtIssuer));
+    if (!authConfigured) {
+      missing.push("SUPABASE_URL (or SUPABASE_JWKS_URL and SUPABASE_JWT_ISSUER)");
+    }
+    if (missing.length > 0) {
+      throw new Error(
+        `Missing required production configuration: ${missing.join(", ")}. Set these environment variables before starting the API.`
+      );
+    }
+  }
+
   return Object.freeze({
     NODE_ENV: nodeEnv,
     HOST: host,
@@ -250,7 +396,17 @@ export function loadEnv(envSource: NodeJS.ProcessEnv = process.env): EnvConfig {
     SUPABASE_URL: supabaseUrl,
     SUPABASE_JWKS_URL: supabaseJwksUrl,
     SUPABASE_JWT_ISSUER: supabaseJwtIssuer,
-    SUPABASE_JWT_AUDIENCE: supabaseJwtAudience
+    SUPABASE_JWT_AUDIENCE: supabaseJwtAudience,
+    TRUST_PROXY: trustProxy,
+    RATE_LIMIT_MAX_REQUESTS: rateLimitMaxRequests,
+    RATE_LIMIT_WINDOW_MS: rateLimitWindowMs,
+    BILLING_ENABLED: billingEnabled,
+    GROQ_API_KEY: groqApiKey,
+    GROQ_MODEL: groqModel,
+    AI_TIMEOUT_MS: aiTimeoutMs,
+    AI_FREE_DAILY_LIMIT: aiFreeDailyLimit,
+    AI_PRO_DAILY_LIMIT: aiProDailyLimit,
+    AI_RATE_LIMIT_PER_MINUTE: aiRateLimitPerMinute
   });
 }
 

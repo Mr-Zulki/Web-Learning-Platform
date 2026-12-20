@@ -85,6 +85,7 @@ async function json(route: Route, status: number, body: unknown) {
 
 type ApiHooks = {
   failDraftWrites?: () => boolean;
+  draftRouteMissing?: () => boolean;
 };
 
 function userPayload(user: typeof ALICE, state: MockState) {
@@ -172,6 +173,14 @@ async function installApi(
             error: "Internal Server Error",
             message: "Temporary write failure.",
             code: "INTERNAL_SERVER_ERROR",
+          });
+        }
+        if (hooks.draftRouteMissing?.()) {
+          return json(route, 404, {
+            statusCode: 404,
+            error: "Not Found",
+            message: "Route not found.",
+            code: "API_NOT_FOUND",
           });
         }
         const body = JSON.parse(request.postData() ?? "{}") as { files: EditorFiles };
@@ -323,6 +332,197 @@ test("a failed draft save is retried after refresh instead of being lost", async
   await page.getByRole("button", { name: /index\.html/ }).click();
   await expect(page.getByLabel("HTML editor")).toHaveValue(draft);
   await expect.poll(() => alice.drafts.m1c1?.html).toBe(draft);
+});
+
+test("a queued draft survives a missing API route and retries after refresh", async ({ page }) => {
+  const alice = makeState();
+  const bob = makeState();
+  let missing = true;
+
+  await seedSession(page, makeSession(ALICE_TOKEN, ALICE));
+  await installApi(
+    page,
+    { alice, bob },
+    {
+      draftRouteMissing: () => {
+        if (!missing) return false;
+        missing = false;
+        return true;
+      },
+    }
+  );
+
+  await page.goto("/workspace/m1c1");
+  await page.getByRole("button", { name: /index\.html/ }).click();
+  const editor = page.getByLabel("HTML editor");
+  await expect(editor).toBeVisible();
+
+  const draft = '<h1 id="e2e-route-missing">Keep me until the API returns</h1>';
+  await editor.fill(draft);
+
+  await expect
+    .poll(() => page.evaluate(() => window.localStorage.getItem("codecraft.sync-queue.v1") ?? ""))
+    .toContain("draft");
+  expect(alice.drafts.m1c1).toBeUndefined();
+
+  await page.reload();
+  await page.getByRole("button", { name: /index\.html/ }).click();
+  await expect(page.getByLabel("HTML editor")).toHaveValue(draft);
+  await expect.poll(() => alice.drafts.m1c1?.html).toBe(draft);
+});
+
+test("the same account restores progress and drafts in a separate browser context", async ({ browser }) => {
+  const states = { alice: makeState(), bob: makeState() };
+  const sessions = {
+    alice: makeSession(ALICE_TOKEN, ALICE),
+    bob: makeSession(BOB_TOKEN, BOB),
+  };
+  const challenge = CURRICULUM[0].challenges[0];
+
+  async function openSignedIn(email: string) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await installApi(page, states);
+    await installAuth(page, sessions);
+    await page.goto("/auth");
+    await page.locator('input[type="email"]').fill(email);
+    await page.locator('input[type="password"]').fill("password123");
+    await page.locator('button[type="submit"]').click();
+    await page.waitForURL("**/dashboard");
+    return { context, page };
+  }
+
+  // Browser A: sign in with empty storage, solve a challenge, save a draft.
+  const a = await openSignedIn(ALICE.email);
+  await expect(a.page.getByText("Welcome back, Alice!")).toBeVisible();
+  await a.page.goto(`/workspace/${challenge.id}`);
+  const draftA = `${challenge.solution.html}\n<!-- saved-in-browser-a -->`;
+  await a.page.getByRole("button", { name: /index\.html/ }).click();
+  await a.page.getByLabel("HTML editor").fill(draftA);
+  await a.page.getByRole("button", { name: /styles\.css/ }).click();
+  await a.page.getByLabel("CSS editor").fill(challenge.solution.css);
+  await expect.poll(() => states.alice.drafts[challenge.id]?.html).toBe(draftA);
+  await a.page.getByRole("button", { name: "Run Tests" }).first().click();
+  await expect(a.page.getByText("Challenge complete — all assertions passed")).toBeVisible({
+    timeout: 15000,
+  });
+  await expect.poll(() => states.alice.progress.runs).toBe(1);
+  await expect.poll(() => states.alice.progress.completed[challenge.id]).toBeTruthy();
+  await a.context.close();
+
+  // Browser B: fresh storage, same account. Everything must come from the API.
+  const b = await openSignedIn(ALICE.email);
+  await expect(b.page.getByText("Welcome back, Alice!")).toBeVisible();
+  await expect(b.page.getByText("1 challenges verified")).toBeVisible();
+  await b.page.goto(`/workspace/${challenge.id}`);
+  await b.page.getByRole("button", { name: /index\.html/ }).click();
+  await expect(b.page.getByLabel("HTML editor")).toHaveValue(draftA);
+
+  // Browser B updates the draft and runs the challenge again.
+  const draftB = `${challenge.solution.html}\n<!-- updated-in-browser-b -->`;
+  await b.page.getByLabel("HTML editor").fill(draftB);
+  await expect.poll(() => states.alice.drafts[challenge.id]?.html).toBe(draftB);
+  await b.page.getByRole("button", { name: "Run Tests" }).first().click();
+  await expect(b.page.getByText("Challenge complete — all assertions passed")).toBeVisible({
+    timeout: 15000,
+  });
+  await expect.poll(() => states.alice.progress.runs).toBe(2);
+  await b.context.close();
+
+  // Browser A again with fresh storage receives Browser B's newer state.
+  const aAgain = await openSignedIn(ALICE.email);
+  await aAgain.page.goto(`/workspace/${challenge.id}`);
+  await aAgain.page.getByRole("button", { name: /index\.html/ }).click();
+  await expect(aAgain.page.getByLabel("HTML editor")).toHaveValue(draftB);
+  await aAgain.context.close();
+
+  // A different account in a separate browser cannot see Alice's data.
+  const bob = await openSignedIn(BOB.email);
+  await expect(bob.page.getByText("Welcome back, Bob!")).toBeVisible();
+  await bob.page.goto(`/workspace/${challenge.id}`);
+  await bob.page.getByRole("button", { name: /index\.html/ }).click();
+  await expect(bob.page.getByLabel("HTML editor")).not.toHaveValue(draftB);
+  expect(states.bob.progress.runs).toBe(0);
+  expect(states.alice.drafts[challenge.id]?.html).toBe(draftB);
+  await bob.context.close();
+});
+
+test("authenticated hydration ignores conflicting localStorage account data", async ({ page }) => {
+  const alice = makeState();
+  const serverDraft = '<h1 id="server-draft">Server wins</h1>';
+  alice.drafts.m1c1 = { html: serverDraft, css: "" };
+  const bob = makeState();
+
+  await seedSession(page, makeSession(ALICE_TOKEN, ALICE));
+  await page.addInitScript(() => {
+    if (window.localStorage.getItem("__codecraft_e2e_local_seed__")) return;
+    window.localStorage.setItem(
+      "codecraft.db.v1",
+      JSON.stringify({
+        users: [
+          {
+            id: "demo-sarah",
+            name: "Sarah M.",
+            email: "sarah@codecraft.dev",
+            plan: "pro",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            isGuest: false,
+            passwordHash: "local-only",
+            progress: {
+              solved: { m1c1: 99 },
+              completed: { m1c1: "2026-01-01T00:00:00.000Z" },
+              runs: 52,
+              seconds: 11520,
+              activity: {},
+              streakBest: 7,
+            },
+          },
+        ],
+        sessionId: "demo-sarah",
+      })
+    );
+    window.localStorage.setItem(
+      "codecraft.drafts.v1",
+      JSON.stringify({ "demo-sarah:m1c1": { html: "<p>local-demo-draft</p>", css: "" } })
+    );
+    window.localStorage.setItem("__codecraft_e2e_local_seed__", "1");
+  });
+  await installApi(page, { alice, bob });
+
+  await page.goto("/dashboard");
+  await expect(page.getByText("Welcome back, Alice!")).toBeVisible();
+  await expect(page.getByText("Welcome back, Sarah!")).toHaveCount(0);
+
+  await page.goto("/workspace/m1c1");
+  await page.getByRole("button", { name: /index\.html/ }).click();
+  await expect(page.getByLabel("HTML editor")).toHaveValue(serverDraft);
+  await expect(page.getByLabel("HTML editor")).not.toHaveValue("<p>local-demo-draft</p>");
+  await expect(page.getByText("Auto-saves to your account")).toBeVisible();
+
+  // The authenticated session does not overwrite the separate local demo keys.
+  const stored = await page.evaluate(() => ({
+    db: JSON.parse(window.localStorage.getItem("codecraft.db.v1") ?? "{}"),
+    drafts: JSON.parse(window.localStorage.getItem("codecraft.drafts.v1") ?? "{}"),
+  }));
+  expect(stored.db.sessionId).toBe("demo-sarah");
+  expect(stored.drafts["demo-sarah:m1c1"].html).toBe("<p>local-demo-draft</p>");
+});
+
+test("the demo account stays local and never enables cloudSync", async ({ page }) => {
+  await page.goto("/auth");
+  await page.getByRole("button", { name: /demo account/i }).click();
+  await page.waitForURL("**/dashboard");
+  await page.goto("/workspace/m1c1");
+  await page.getByRole("button", { name: /index\.html/ }).click();
+
+  await expect(page.getByLabel("HTML editor")).toBeVisible();
+  await expect(page.getByText("Auto-saves to this browser")).toBeVisible();
+  await expect(page.getByText("Auto-saves to your account")).toHaveCount(0);
+  const sessionId = await page.evaluate(() => {
+    const raw = window.localStorage.getItem("codecraft.db.v1");
+    return raw ? JSON.parse(raw).sessionId : null;
+  });
+  expect(sessionId).toBe("demo-sarah");
 });
 
 test("challenge execution and grading still pass the reference solution", async ({ page }) => {

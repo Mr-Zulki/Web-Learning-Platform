@@ -48,4 +48,15 @@ export interface LearningRepository {
 
   /** Delete one challenge draft. Missing drafts are not an error. */
   deleteDraft(user: AuthenticatedUser, challengeId: string): Promise<void>;
+
+  /** Read the caller's completed project-lab milestone map (`stepId -> completed`). */
+  getProjectProgress?(user: AuthenticatedUser): Promise<Record<string, boolean>>;
+
+  /** Persist a single project-lab milestone completion state for the caller. */
+  setProjectStep?(
+    user: AuthenticatedUser,
+    projectId: string,
+    stepId: string,
+    completed: boolean
+  ): Promise<{ projectId: string; stepId: string; completed: boolean; updatedAt: string }>;
 }

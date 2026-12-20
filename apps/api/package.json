@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "test": "tsx --test test/**/*.test.ts",
     "test:integration": "tsx --test test/me.integration.test.ts",
-    "db:verify": "tsx src/db/verify.ts"
+    "db:verify": "tsx src/db/verify.ts",
+    "admin:set-plan": "tsx src/admin/set-plan.ts"
   },
   "dependencies": {
     "@codecraft/shared": "*",

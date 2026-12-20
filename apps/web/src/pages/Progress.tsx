@@ -18,6 +18,16 @@ import { BADGES } from "../lib/badges";
 import { Icon, Pill, ProgressBar, SectionLabel } from "../components/ui";
 import { ParallaxLayer, Reveal } from "../components/Reveal";
 import { SiteFooter, SiteHeader } from "../components/Chrome";
+import {
+  AdvancedAnalyticsPanel,
+  AdvancedChallengesSection,
+  AiUsageCard,
+  PersonalizedRoadmapPanel,
+  PremiumBadge,
+  PremiumProjectsSection,
+  usePremiumData,
+} from "../components/PremiumExperience";
+import { ADVANCED_MODULE_IDS } from "@codecraft/shared";
 
 function StatCard({
   label,
@@ -56,6 +66,7 @@ function StatCard({
 
 export function Dashboard() {
   const { user } = useStore();
+  const premiumData = usePremiumData();
   if (!user) return null;
 
   const progress = user.progress;
@@ -99,7 +110,7 @@ export function Dashboard() {
                   <Pill tone="secondary">Frontend Track</Pill>
                   <span className="text-body-sm text-outline">•</span>
                   <span className="text-body-sm font-medium text-on-surface-variant">
-                    {user.plan === "pro" ? "Professional Plan" : "Free Plan"}
+                    {premiumData.isPro ? <PremiumBadge label="Pro Plan" /> : "Free Plan"}
                   </span>
                 </div>
                 <h1 className="font-jakarta text-[26px] font-bold leading-[34px] tracking-[-0.015em] text-on-surface md:text-headline-xl">
@@ -247,6 +258,11 @@ export function Dashboard() {
             </Reveal>
           </div>
 
+          {/* AI QUOTA & PLAN STATUS */}
+          <Reveal variant="up" delay={40}>
+            <AiUsageCard data={premiumData} />
+          </Reveal>
+
           {/* ACTIVE CHALLENGE + MENTOR */}
           <div className="grid grid-cols-1 gap-space-lg lg:grid-cols-12">
             <Reveal variant="left" className="h-full lg:col-span-7">
@@ -353,8 +369,8 @@ export function Dashboard() {
                   </div>
                   <div className="flex items-center justify-between pt-space-md text-body-sm text-secondary">
                     <Link to="/roadmap" className="flex items-center gap-1 font-semibold hover:underline">
-                      <span>View full reference docs</span>
-                      <Icon name="open_in_new" className="text-[16px]" />
+                      <span>Open learning roadmap</span>
+                      <Icon name="arrow_forward" className="text-[16px]" />
                     </Link>
                   </div>
                 </div>
@@ -395,6 +411,9 @@ export function Dashboard() {
                     const unlocked = isModuleUnlocked(progress, module);
                     const active = !complete && unlocked;
                     const lastChallenge = module.challenges[module.challenges.length - 1];
+                    const firstUnfinished =
+                      module.challenges.find((challenge) => !isChallengeMastered(progress, challenge)) ??
+                      module.challenges[0];
                     const completedAt = progress.completed[lastChallenge.id];
                     const cellTone = unlocked ? "transition-colors" : "transition-colors opacity-60";
                     const rowDelay = rowIndex < 3 ? rowIndex * 50 : 0;
@@ -484,7 +503,7 @@ export function Dashboard() {
                           <Reveal variant="pop" delay={rowDelay + 105}>
                             {unlocked ? (
                               <Link
-                                to={`/workspace/${active ? next.challenge.id : module.challenges[0].id}`}
+                                to={`/workspace/${active ? firstUnfinished.id : module.challenges[0].id}`}
                                 className={`inline-flex rounded-lg px-space-md py-1.5 font-jakarta text-body-sm transition-all duration-150 active:scale-[0.98] ${
                                   active
                                     ? "bg-primary px-space-lg text-on-primary shadow-sm hover:bg-secondary"
@@ -645,6 +664,19 @@ export function Dashboard() {
             </Reveal>
           </div>
 
+          {/* PREMIUM ANALYTICS, ADVANCED CHALLENGES & PROJECTS */}
+          <Reveal variant="up">
+            <AdvancedAnalyticsPanel data={premiumData} />
+          </Reveal>
+
+          <Reveal variant="up">
+            <AdvancedChallengesSection data={premiumData} />
+          </Reveal>
+
+          <Reveal variant="up">
+            <PremiumProjectsSection data={premiumData} />
+          </Reveal>
+
           {/* HELP BAR */}
           <Reveal variant="up">
             <div className="flex flex-col items-center justify-between gap-space-md rounded-xl bg-surface-container-high/40 p-space-md md:flex-row md:p-space-lg">
@@ -685,7 +717,8 @@ export function Dashboard() {
 }
 
 export function Roadmap() {
-  const { user } = useStore();
+  const { user, cloudSync } = useStore();
+  const premiumData = usePremiumData();
   if (!user) return null;
 
   const progress = user.progress;
@@ -781,8 +814,13 @@ export function Roadmap() {
                           }`}
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
-                            <span className="font-label-code-sm text-[10.5px] uppercase tracking-[0.12em] text-outline">
+                            <span className="flex flex-wrap items-center gap-1.5 font-label-code-sm text-[10.5px] uppercase tracking-[0.12em] text-outline">
                               Module 0{module.order} <span className="px-1">•</span> {module.focus}
+                              {(ADVANCED_MODULE_IDS as readonly string[]).includes(module.id) && (
+                                <span className="rounded-full bg-secondary-fixed/70 px-2 py-0 text-[9px] font-bold uppercase text-primary">
+                                  Advanced
+                                </span>
+                              )}
                             </span>
                             {complete ? (
                               <Pill tone="primary" className="bg-surface-container-high">
@@ -898,7 +936,8 @@ export function Roadmap() {
                       Ready to continue {active ? `Lesson ${active.order}` : "the track"}?
                     </span>
                     <span className="text-body-sm text-on-surface-variant">
-                      Your playground code for {next.challenge.title} is saved in this browser.
+                      Your playground code for {next.challenge.title} is saved{" "}
+                      {cloudSync ? "to your account." : "in this browser."}
                     </span>
                   </div>
                 </div>
@@ -914,6 +953,10 @@ export function Roadmap() {
 
             {/* RIGHT RAIL */}
             <div className="flex flex-col gap-space-lg lg:col-span-4">
+              <Reveal variant="right">
+                <PersonalizedRoadmapPanel data={premiumData} />
+              </Reveal>
+
               <Reveal variant="right">
                 <div className="rounded-xl bg-surface-container-lowest p-space-lg shadow-metallic">
                 <div className="flex items-center justify-between">
@@ -1031,14 +1074,15 @@ export function Roadmap() {
                     "CSS Specificity Calculator & Matrix",
                     "Box Model Visualizer Debug Tool",
                   ].map((doc) => (
-                    <a
+                    <div
                       key={doc}
-                      href="#docs"
-                      className="flex items-center justify-between rounded-lg bg-surface-container-lowest px-space-md py-2.5 text-body-sm text-on-surface shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-surface-container-high active:scale-[0.99]"
+                      className="flex items-center justify-between gap-2 rounded-lg bg-surface-container-lowest/75 px-space-md py-2.5 text-body-sm text-on-surface-variant"
                     >
                       <span>{doc}</span>
-                      <Icon name="north_east" className="text-[16px] text-outline" />
-                    </a>
+                      <span className="shrink-0 rounded-full bg-surface-container px-2 py-0.5 font-label-pill text-[10px] font-semibold uppercase tracking-wide text-outline">
+                        Coming soon
+                      </span>
+                    </div>
                   ))}
                 </div>
                 </div>

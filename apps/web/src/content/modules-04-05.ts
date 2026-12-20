@@ -290,7 +290,8 @@ body {
         { code: "@media (max-width: 640px) { … }", kind: "Media query", description: "Conditional rules for a viewport range." },
       ],
       starter: {
-        html: `<a class="pill" href="#docs">Read the docs</a>`,
+        html: `<div id="docs"></div>
+<a class="pill" href="#docs">Read the docs</a>`,
         css: `.pill {
   display: inline-block;
   padding: 10px 20px;
@@ -305,7 +306,8 @@ body {
 /* Challenge: add hover, focus-visible and a media query */`,
       },
       solution: {
-        html: `<a class="pill" href="#docs">Read the docs</a>`,
+        html: `<div id="docs"></div>
+<a class="pill" href="#docs">Read the docs</a>`,
         css: `.pill {
   display: inline-block;
   padding: 10px 20px;
@@ -335,6 +337,10 @@ body {
 }`,
       },
       assertions: [
+        test("anchor", "The link declares a real destination", (ctx) => {
+          const anchor = ctx.query("a[href]");
+          return !!anchor && (anchor.getAttribute("href") ?? "").trim().length > 1;
+        }),
         test("hover", "Hover state sets a background", (ctx) => ctx.hasRule(".pill:hover", "background-color")),
         test("focus", "Focus-visible declares an outline", (ctx) => ctx.hasRule(":focus-visible", "outline")),
         test("media", "A media query adapts the layout", (ctx) => ctx.hasAtRule("media")),
@@ -485,8 +491,16 @@ export const boxModelChallenges: Challenge[] = [
         { code: "justify-content: space-between;", kind: "Distribution", description: "Pushes the ends apart." },
       ],
       starter: {
-        html: `<div class="toolbar">
+        html: `<div id="docs" class="toolbar">
   <span class="brand">CodeCraft</span>
+  <nav class="links">
+    <a href="#docs">Docs</a>
+    <a href="#blog">Blog</a>
+  </nav>
+</div>
+
+<div id="blog" class="toolbar">
+  <span class="brand">Blog</span>
   <nav class="links">
     <a href="#docs">Docs</a>
     <a href="#blog">Blog</a>
@@ -515,8 +529,16 @@ export const boxModelChallenges: Challenge[] = [
 /* Challenge: lay the toolbar out with flexbox */`,
       },
       solution: {
-        html: `<div class="toolbar">
+        html: `<div id="docs" class="toolbar">
   <span class="brand">CodeCraft</span>
+  <nav class="links">
+    <a href="#docs">Docs</a>
+    <a href="#blog">Blog</a>
+  </nav>
+</div>
+
+<div id="blog" class="toolbar">
+  <span class="brand">Blog</span>
   <nav class="links">
     <a href="#docs">Docs</a>
     <a href="#blog">Blog</a>
