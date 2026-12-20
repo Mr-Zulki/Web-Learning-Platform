@@ -11,11 +11,11 @@
 
 | Landing | Workspace (IDE) |
 |---|---|
-| ![Landing page](docs/screenshots/landing.png) | ![Workspace](docs/screenshots/workspace.png) |
+| ![Landing page](docs/one.jpg) | ![Workspace](docs/one1.jpg) |
 
 | Roadmap | Dashboard |
 |---|---|
-| ![Roadmap](docs/screenshots/roadmap.png) | ![Dashboard](docs/screenshots/dashboard.png) |
+| ![Roadmap](docs/one3.jpg) | ![Dashboard](docs/one2.jpg) |
 
 ---
 
