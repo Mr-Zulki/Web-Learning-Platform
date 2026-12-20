@@ -380,6 +380,10 @@
     animation: cc-conic-spin 5.5s linear infinite;
   }
 
+  .cc-badge-border[data-in-view="false"]::before {
+    animation-play-state: paused;
+  }
+
   /* Fast-start card rotating conic gradient border */
   .cc-conic-border {
     position: relative;
@@ -404,6 +408,36 @@
     );
     transform: translate(-50%, -50%) rotate(0deg);
     animation: cc-conic-spin 7.5s linear infinite;
+  }
+
+  .cc-conic-border[data-in-view="false"]::before {
+    animation-play-state: paused;
+  }
+
+  /* Ambient shimmer sweep on "Lesson NN" tags every 6s (pauses off-screen) */
+  .cc-lesson-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cc-lesson-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 65%;
+    background: linear-gradient(
+      110deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.68) 50%,
+      transparent 100%
+    );
+    transform: translateX(-180%) skewX(-18deg);
+    pointer-events: none;
+    animation: cc-periodic-shine 6s ease-in-out infinite;
+  }
+
+  .cc-lesson-shimmer[data-in-view="false"]::after {
+    animation-play-state: paused;
   }
 
   /* Shimmering lesson tag on card hover */
@@ -515,6 +549,215 @@
     border: 2px solid rgba(255, 255, 255, 0.55);
     pointer-events: none;
     animation: cc-soft-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .cc-pulse-ring[data-in-view="false"]::before {
+    animation-play-state: paused;
+  }
+
+  /* Footer logo ambient glow pulse (4s infinite, pauses off-screen) */
+  .cc-footer-glow {
+    position: relative;
+  }
+
+  .cc-footer-glow::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: 0.75rem;
+    background: radial-gradient(circle, rgba(112, 145, 230, 0.55) 0%, rgba(35, 58, 135, 0) 70%);
+    pointer-events: none;
+    opacity: 0.25;
+    animation: cc-glow-pulse 4s ease-in-out infinite;
+  }
+
+  .cc-footer-glow[data-in-view="false"]::before {
+    animation-play-state: paused;
+  }
+
+  /* Skeleton shimmer gradient sweep (1.6s linear infinite) */
+  .cc-skeleton {
+    background-color: #ebe6f3;
+    background-image: linear-gradient(
+      90deg,
+      #ebe6f3 0%,
+      #f7f1fe 45%,
+      #e5e0ed 55%,
+      #ebe6f3 100%
+    );
+    background-size: 220% 100%;
+    background-position: 100% 0;
+    animation: cc-skeleton-shimmer 1.6s linear infinite;
+  }
+
+  .cc-skeleton-dark {
+    background-color: #1b2236;
+    background-image: linear-gradient(
+      90deg,
+      #1b2236 0%,
+      #252d4a 48%,
+      #1b2236 100%
+    );
+  }
+
+  .cc-chart-pulse {
+    animation: cc-chart-pulse 1.6s ease-in-out infinite;
+  }
+
+  /* Full-page loader rotating conic ring & soft glow pulse */
+  .cc-loader-ring {
+    position: relative;
+    background: #ebe6f3;
+  }
+
+  .cc-loader-ring::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 220%;
+    aspect-ratio: 1;
+    background: conic-gradient(
+      from 0deg,
+      rgba(35, 58, 135, 0.12) 0deg,
+      rgba(35, 58, 135, 0.12) 220deg,
+      rgba(112, 145, 230, 0.85) 300deg,
+      rgba(35, 58, 135, 0.95) 340deg,
+      rgba(35, 58, 135, 0.12) 360deg
+    );
+    transform: translate(-50%, -50%) rotate(0deg);
+    animation: cc-conic-spin 2.8s linear infinite;
+  }
+
+  .cc-loader-glow {
+    animation: cc-glow-pulse 2.8s ease-in-out infinite;
+  }
+
+  /* Primary stat tile slow border shimmer sweep (6s loop, pauses off-screen) */
+  .cc-border-shimmer {
+    position: relative;
+    overflow: hidden;
+    padding: 1.5px;
+    border-radius: 0.75rem;
+  }
+
+  .cc-border-shimmer::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 240%;
+    aspect-ratio: 1;
+    background: conic-gradient(
+      from 0deg,
+      rgba(112, 145, 230, 0.14) 0deg,
+      rgba(112, 145, 230, 0.14) 265deg,
+      rgba(99, 102, 241, 0.72) 305deg,
+      rgba(139, 92, 246, 0.8) 330deg,
+      rgba(112, 145, 230, 0.14) 360deg
+    );
+    transform: translate(-50%, -50%) rotate(0deg);
+    animation: cc-conic-spin 6s linear infinite;
+  }
+
+  .cc-border-shimmer[data-in-view="false"]::before {
+    animation-play-state: paused;
+  }
+
+  /* Faint moving highlight stripe on in-progress Dashboard bars (3s linear infinite) */
+  .cc-bar-shimmer {
+    background-image: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.32) 50%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    background-size: 200% 100%;
+    animation: cc-stripe-move 3s linear infinite;
+  }
+
+  .cc-bar-shimmer[data-in-view="false"] {
+    animation-play-state: paused;
+  }
+
+  /* List/table row background highlight sliding in from left on hover */
+  .cc-row-slide {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cc-row-slide::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(112, 145, 230, 0.14), rgba(139, 92, 246, 0.06));
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .cc-row-slide:hover::before,
+  .cc-row-slide:focus-within::before {
+    transform: scaleX(1);
+  }
+
+  .cc-row-slide > * {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+@keyframes cc-stripe-move {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes cc-skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@keyframes cc-chart-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.86);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes cc-periodic-shine {
+  0%,
+  80% {
+    transform: translateX(-180%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(320%) skewX(-18deg);
+  }
+}
+
+@keyframes cc-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.06);
   }
 }
 
@@ -751,13 +994,33 @@
   .cc-gradient-sweep,
   .cc-badge-border::before,
   .cc-conic-border::before,
+  .cc-border-shimmer::before,
+  .cc-bar-shimmer,
   .cc-pulse-ring::before,
+  .cc-lesson-shimmer::after,
+  .cc-footer-glow::before,
+  .cc-loader-ring::before,
+  .cc-loader-glow,
+  .cc-chart-pulse,
   .cc-input-glow:focus-within::before,
   .group:hover .cc-tag-shimmer::after {
     animation: none !important;
   }
 
-  .cc-pulse-ring::before {
+  .cc-skeleton {
+    animation: none !important;
+    background-image: none !important;
+    background-color: #ebe6f3 !important;
+  }
+
+  .cc-skeleton-dark {
+    background-color: #252d4a !important;
+  }
+
+  .cc-bar-shimmer,
+  .cc-pulse-ring::before,
+  .cc-lesson-shimmer::after,
+  .cc-footer-glow::before {
     display: none !important;
   }
 

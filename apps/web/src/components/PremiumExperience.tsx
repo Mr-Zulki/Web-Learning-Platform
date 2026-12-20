@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import { Link } from "react-router-dom";
 import {
   ADVANCED_CHALLENGE_CATALOG,
@@ -23,10 +24,34 @@ import {
   saveCompletedProjectSteps,
 } from "../lib/premium-local";
 import { useStore } from "../lib/store";
-import { Icon, Pill, ProgressBar } from "./ui";
+import { Icon, Pill } from "./ui";
+import { AnimatedProgressBar, CountUp, PulseDot } from "./motion";
+import {
+  AiUsageCardSkeleton,
+  AnalyticsPanelSkeleton,
+  EmptyStateCard,
+  InlineErrorCard,
+  PersonalizedRoadmapSkeleton,
+  SkeletonCrossfade,
+  useSkeletonGate,
+} from "./skeleton";
+
+interface CachedPremiumPayload {
+  entitlements: EntitlementsResponse | null;
+  aiStatus: AiStatusResponse | null;
+  analytics: DetailedAnalyticsResponse | null;
+  roadmap: PersonalizedRoadmapResponse | null;
+  advancedChallenges: AdvancedChallengesResponse | null;
+  projects: PremiumProjectsResponse | null;
+}
+
+// Module-level cache keyed by user + sync mode so route revisits render
+// immediately without flashing skeletons again.
+const premiumCache = new Map<string, CachedPremiumPayload>();
 
 export interface PremiumDataState {
   loading: boolean;
+  hasCachedData: boolean;
   isPro: boolean;
   entitlements: EntitlementsResponse | null;
   aiStatus: AiStatusResponse | null;
@@ -40,111 +65,172 @@ export interface PremiumDataState {
 
 export function usePremiumData(): PremiumDataState {
   const { user, cloudSync } = useStore();
-  const [loading, setLoading] = useState(false);
-  const [entitlements, setEntitlements] = useState<EntitlementsResponse | null>(null);
-  const [aiStatus, setAiStatus] = useState<AiStatusResponse | null>(null);
-  const [analytics, setAnalytics] = useState<DetailedAnalyticsResponse | null>(null);
-  const [roadmap, setRoadmap] = useState<PersonalizedRoadmapResponse | null>(null);
-  const [advancedChallenges, setAdvancedChallenges] = useState<AdvancedChallengesResponse | null>(null);
-  const [projects, setProjects] = useState<PremiumProjectsResponse | null>(null);
+  const cacheKey = user ? `${user.id}:${cloudSync ? "cloud" : "local"}` : null;
+  const cached = cacheKey ? premiumCache.get(cacheKey) ?? null : null;
+
+  const [loading, setLoading] = useState<boolean>(() => Boolean(user && !cached));
+  const [entitlements, setEntitlements] = useState<EntitlementsResponse | null>(
+    () => cached?.entitlements ?? null
+  );
+  const [aiStatus, setAiStatus] = useState<AiStatusResponse | null>(() => cached?.aiStatus ?? null);
+  const [analytics, setAnalytics] = useState<DetailedAnalyticsResponse | null>(
+    () => cached?.analytics ?? null
+  );
+  const [roadmap, setRoadmap] = useState<PersonalizedRoadmapResponse | null>(
+    () => cached?.roadmap ?? null
+  );
+  const [advancedChallenges, setAdvancedChallenges] = useState<AdvancedChallengesResponse | null>(
+    () => cached?.advancedChallenges ?? null
+  );
+  const [projects, setProjects] = useState<PremiumProjectsResponse | null>(
+    () => cached?.projects ?? null
+  );
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    setError(null);
-
-    try {
-      if (!cloudSync) {
-        const plan = user.plan;
-        const limit = plan === "pro" ? DEFAULT_AI_PRO_DAILY_LIMIT : DEFAULT_AI_FREE_DAILY_LIMIT;
-        const now = new Date();
-        setEntitlements({
-          plan,
-          aiDailyLimit: limit,
-          billingAvailable: false,
-          features: {
-            core_curriculum: true,
-            basic_analytics: true,
-            ai_tutor: true,
-            ai_code_review: plan === "pro",
-            personalized_roadmap: plan === "pro",
-            advanced_challenges: plan === "pro",
-            premium_projects: plan === "pro",
-            detailed_analytics: plan === "pro",
-          },
-          aiQuota: {
-            dateUtc: now.toISOString().slice(0, 10),
-            usedToday: 0,
-            dailyLimit: limit,
-            remainingToday: limit,
-            resetsAt: new Date(
-              Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
-            ).toISOString(),
-          },
-        });
-        setAiStatus({
-          configured: false,
-          provider: null,
-          model: null,
-          reason: "Local preview mode: sign in with a cloud account to use CodeCraft Buddy.",
-        });
-        setAnalytics(plan === "pro" ? buildLocalDetailedAnalytics(plan, user.progress) : null);
-        setRoadmap(plan === "pro" ? buildLocalPersonalizedRoadmap(plan, user.progress) : null);
-        setAdvancedChallenges(buildLocalAdvancedChallenges(plan));
-        setProjects(plan === "pro" ? buildLocalPremiumProjects(plan) : null);
+  const load = useCallback(
+    async (options?: { force?: boolean }) => {
+      if (!user || !cacheKey) return;
+      const existing = premiumCache.get(cacheKey);
+      if (existing && !options?.force) {
+        setEntitlements(existing.entitlements);
+        setAiStatus(existing.aiStatus);
+        setAnalytics(existing.analytics);
+        setRoadmap(existing.roadmap);
+        setAdvancedChallenges(existing.advancedChallenges);
+        setProjects(existing.projects);
+        setLoading(false);
+        setError(null);
         return;
       }
 
-      const [entRes, statusRes, advRes] = await Promise.allSettled([
-        api.getEntitlements(),
-        api.getAiStatus(),
-        api.getAdvancedChallenges(),
-      ]);
+      setLoading(true);
+      setError(null);
 
-      let serverPlan = user.plan;
-      if (entRes.status === "fulfilled") {
-        setEntitlements(entRes.value);
-        serverPlan = entRes.value.plan;
-      } else {
-        setError("Could not load plan entitlements.");
-      }
+      try {
+        if (!cloudSync) {
+          const plan = user.plan;
+          const limit = plan === "pro" ? DEFAULT_AI_PRO_DAILY_LIMIT : DEFAULT_AI_FREE_DAILY_LIMIT;
+          const now = new Date();
+          const nextEntitlements: EntitlementsResponse = {
+            plan,
+            aiDailyLimit: limit,
+            billingAvailable: false,
+            features: {
+              core_curriculum: true,
+              basic_analytics: true,
+              ai_tutor: true,
+              ai_code_review: plan === "pro",
+              personalized_roadmap: plan === "pro",
+              advanced_challenges: plan === "pro",
+              premium_projects: plan === "pro",
+              detailed_analytics: plan === "pro",
+            },
+            aiQuota: {
+              dateUtc: now.toISOString().slice(0, 10),
+              usedToday: 0,
+              dailyLimit: limit,
+              remainingToday: limit,
+              resetsAt: new Date(
+                Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+              ).toISOString(),
+            },
+          };
+          const nextAiStatus: AiStatusResponse = {
+            configured: false,
+            provider: null,
+            model: null,
+            reason: "Local preview mode: sign in with a cloud account to use CodeCraft Buddy.",
+          };
+          const nextAnalytics = plan === "pro" ? buildLocalDetailedAnalytics(plan, user.progress) : null;
+          const nextRoadmap = plan === "pro" ? buildLocalPersonalizedRoadmap(plan, user.progress) : null;
+          const nextAdv = buildLocalAdvancedChallenges(plan);
+          const nextProjects = plan === "pro" ? buildLocalPremiumProjects(plan) : null;
 
-      if (statusRes.status === "fulfilled") {
-        setAiStatus(statusRes.value);
-      }
+          setEntitlements(nextEntitlements);
+          setAiStatus(nextAiStatus);
+          setAnalytics(nextAnalytics);
+          setRoadmap(nextRoadmap);
+          setAdvancedChallenges(nextAdv);
+          setProjects(nextProjects);
+          premiumCache.set(cacheKey, {
+            entitlements: nextEntitlements,
+            aiStatus: nextAiStatus,
+            analytics: nextAnalytics,
+            roadmap: nextRoadmap,
+            advancedChallenges: nextAdv,
+            projects: nextProjects,
+          });
+          return;
+        }
 
-      if (advRes.status === "fulfilled") {
-        setAdvancedChallenges(advRes.value);
-      }
-
-      if (serverPlan === "pro") {
-        const [analyticsRes, roadmapRes, projectsRes] = await Promise.allSettled([
-          api.getDetailedAnalytics(),
-          api.getPersonalizedRoadmap(),
-          api.getPremiumProjects(),
+        const [entRes, statusRes, advRes] = await Promise.allSettled([
+          api.getEntitlements(),
+          api.getAiStatus(),
+          api.getAdvancedChallenges(),
         ]);
-        setAnalytics(analyticsRes.status === "fulfilled" ? analyticsRes.value : null);
-        setRoadmap(roadmapRes.status === "fulfilled" ? roadmapRes.value : null);
-        setProjects(projectsRes.status === "fulfilled" ? projectsRes.value : null);
-      } else {
-        setAnalytics(null);
-        setRoadmap(null);
-        setProjects(null);
+
+        let serverPlan = user.plan;
+        let nextEntitlements: EntitlementsResponse | null = null;
+        if (entRes.status === "fulfilled") {
+          nextEntitlements = entRes.value;
+          setEntitlements(nextEntitlements);
+          serverPlan = entRes.value.plan;
+        } else {
+          setError("Could not load plan entitlements.");
+        }
+
+        const nextAiStatus = statusRes.status === "fulfilled" ? statusRes.value : null;
+        if (nextAiStatus) setAiStatus(nextAiStatus);
+
+        const nextAdv = advRes.status === "fulfilled" ? advRes.value : null;
+        if (nextAdv) setAdvancedChallenges(nextAdv);
+
+        let nextAnalytics: DetailedAnalyticsResponse | null = null;
+        let nextRoadmap: PersonalizedRoadmapResponse | null = null;
+        let nextProjects: PremiumProjectsResponse | null = null;
+
+        if (serverPlan === "pro") {
+          const [analyticsRes, roadmapRes, projectsRes] = await Promise.allSettled([
+            api.getDetailedAnalytics(),
+            api.getPersonalizedRoadmap(),
+            api.getPremiumProjects(),
+          ]);
+          nextAnalytics = analyticsRes.status === "fulfilled" ? analyticsRes.value : null;
+          nextRoadmap = roadmapRes.status === "fulfilled" ? roadmapRes.value : null;
+          nextProjects = projectsRes.status === "fulfilled" ? projectsRes.value : null;
+        }
+
+        setAnalytics(nextAnalytics);
+        setRoadmap(nextRoadmap);
+        setProjects(nextProjects);
+
+        if (nextEntitlements) {
+          premiumCache.set(cacheKey, {
+            entitlements: nextEntitlements,
+            aiStatus: nextAiStatus,
+            analytics: nextAnalytics,
+            roadmap: nextRoadmap,
+            advancedChallenges: nextAdv,
+            projects: nextProjects,
+          });
+        }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [cloudSync, user]);
+    },
+    [cacheKey, cloudSync, user]
+  );
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const isPro = (entitlements?.plan ?? user?.plan ?? "free") === "pro";
+  const hasCachedData = Boolean(cacheKey && premiumCache.has(cacheKey));
 
   return {
     loading,
+    hasCachedData,
     isPro,
     entitlements,
     aiStatus,
@@ -153,7 +239,7 @@ export function usePremiumData(): PremiumDataState {
     advancedChallenges,
     projects,
     error,
-    reload: () => void load(),
+    reload: () => void load({ force: true }),
   };
 }
 
@@ -168,7 +254,11 @@ export function PremiumBadge({ label = "Pro" }: { label?: string }) {
 
 export function AiUsageCard({ data }: { data: PremiumDataState }) {
   const { requestOpenTutor } = useAiTutorContext();
-  const { isPro, entitlements, aiStatus } = data;
+  const { isPro, entitlements, aiStatus, loading, error, reload } = data;
+  const { showSkeleton, timedOut } = useSkeletonGate({
+    loading,
+    hasData: Boolean(entitlements),
+  });
   const dailyLimit =
     entitlements?.aiDailyLimit ?? (isPro ? DEFAULT_AI_PRO_DAILY_LIMIT : DEFAULT_AI_FREE_DAILY_LIMIT);
   const remaining = entitlements?.aiQuota.remainingToday ?? dailyLimit;
@@ -176,63 +266,83 @@ export function AiUsageCard({ data }: { data: PremiumDataState }) {
   const pct = dailyLimit > 0 ? Math.min(100, Math.round((remaining / dailyLimit) * 100)) : 0;
 
   return (
-    <div className="flex flex-col justify-between gap-4 rounded-2xl border border-outline-variant/40 bg-gradient-to-r from-surface-container-lowest via-surface-container-lowest to-primary-fixed/30 p-space-lg shadow-metallic md:flex-row md:items-center">
-      <div className="flex min-w-0 flex-1 items-start gap-3.5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#233a87] to-[#7091e6] text-white shadow-sm">
-          <Icon name="smart_toy" className="text-[22px]" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-jakarta text-title-md font-bold text-on-surface">
-              CodeCraft Buddy Quota
-            </h2>
-            {isPro ? <PremiumBadge label="Pro · 50/day" /> : <Pill tone="neutral">Free · {dailyLimit}/day</Pill>}
-            {aiStatus?.configured && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-500/20">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Groq live
-              </span>
+    <SkeletonCrossfade
+      crossfadeKey="ai-usage"
+      loading={showSkeleton}
+      skeleton={<AiUsageCardSkeleton />}
+    >
+      {timedOut || (error && !entitlements) ? (
+        <InlineErrorCard
+          message={timedOut ? "Loading AI quota took too long. Please retry." : (error ?? undefined)}
+          onRetry={reload}
+        />
+      ) : (
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-outline-variant/40 bg-gradient-to-r from-surface-container-lowest via-surface-container-lowest to-primary-fixed/30 p-space-lg shadow-metallic md:flex-row md:items-center">
+          <div className="flex min-w-0 flex-1 items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#233a87] to-[#7091e6] text-white shadow-sm">
+              <Icon name="smart_toy" className="text-[22px]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-jakarta text-title-md font-bold text-on-surface">
+                  CodeCraft Buddy Quota
+                </h2>
+                {isPro ? <PremiumBadge label="Pro · 50/day" /> : <Pill tone="neutral">Free · {dailyLimit}/day</Pill>}
+                {aiStatus?.configured && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-500/20">
+                    <PulseDot sizeClass="h-1.5 w-1.5" colorClass="bg-emerald-500" />
+                    Groq live
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-body-sm text-on-surface-variant">
+                <strong className="font-semibold text-primary">
+                  {remaining} of {dailyLimit}
+                </strong>{" "}
+                AI Tutor requests remaining today ({used} used · resets midnight UTC).
+                {isPro
+                  ? " AI Code Review is unlocked."
+                  : ` Upgrade to Pro for ${DEFAULT_AI_PRO_DAILY_LIMIT}/day & AI Code Review.`}
+              </p>
+              <div className="mt-2.5 max-w-sm">
+                <AnimatedProgressBar value={pct} tone="gradient" height="h-1.5" shimmer={pct > 0 && pct < 100} />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => requestOpenTutor(isPro ? "review" : "hint")}
+              className="primary-cta inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-jakarta text-body-sm font-semibold text-white transition-all hover:-translate-y-0.5 active:scale-[0.98]"
+            >
+              <Icon name={isPro ? "rate_review" : "chat"} className="text-[16px]" />
+              {isPro ? "AI Code Review" : "Ask Buddy"}
+            </button>
+            {!isPro && (
+              <Link
+                to="/pricing"
+                className="inline-flex items-center gap-1 rounded-xl border border-outline-variant/60 bg-white px-3.5 py-2 font-jakarta text-body-sm font-semibold text-primary transition-colors hover:bg-surface-container-low"
+              >
+                Compare plans
+              </Link>
             )}
           </div>
-          <p className="mt-1 text-body-sm text-on-surface-variant">
-            <strong className="font-semibold text-primary">
-              {remaining} of {dailyLimit}
-            </strong>{" "}
-            AI Tutor requests remaining today ({used} used · resets midnight UTC).
-            {isPro
-              ? " AI Code Review is unlocked."
-              : ` Upgrade to Pro for ${DEFAULT_AI_PRO_DAILY_LIMIT}/day & AI Code Review.`}
-          </p>
-          <div className="mt-2.5 max-w-sm">
-            <ProgressBar value={pct} tone="gradient" height="h-1.5" />
-          </div>
         </div>
-      </div>
-
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => requestOpenTutor(isPro ? "review" : "hint")}
-          className="primary-cta inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-jakarta text-body-sm font-semibold text-white transition-all hover:-translate-y-0.5 active:scale-[0.98]"
-        >
-          <Icon name={isPro ? "rate_review" : "chat"} className="text-[16px]" />
-          {isPro ? "AI Code Review" : "Ask Buddy"}
-        </button>
-        {!isPro && (
-          <Link
-            to="/pricing"
-            className="inline-flex items-center gap-1 rounded-xl border border-outline-variant/60 bg-white px-3.5 py-2 font-jakarta text-body-sm font-semibold text-primary transition-colors hover:bg-surface-container-low"
-          >
-            Compare plans
-          </Link>
-        )}
-      </div>
-    </div>
+      )}
+    </SkeletonCrossfade>
   );
 }
 
 export function AdvancedAnalyticsPanel({ data }: { data: PremiumDataState }) {
-  const { isPro, analytics, loading } = data;
+  const { isPro, analytics, loading, error, reload } = data;
+  const { showSkeleton, timedOut } = useSkeletonGate({
+    loading: isPro && loading,
+    hasData: Boolean(analytics),
+  });
+  const prefersReduced = useReducedMotion();
+  const chartRef = useRef<HTMLDivElement | null>(null);
+  const chartInView = useInView(chartRef, { once: true, amount: "some" });
   const series = analytics?.activityLast30Days ?? [];
   const maxCount = Math.max(1, ...series.map((d) => d.count));
 
@@ -313,28 +423,38 @@ export function AdvancedAnalyticsPanel({ data }: { data: PremiumDataState }) {
         </div>
       </div>
 
-      {loading && !analytics ? (
-        <div className="mt-space-lg rounded-xl bg-surface-container-low p-space-lg text-center text-body-sm text-on-surface-variant">
-          Loading advanced analytics…
-        </div>
-      ) : analytics ? (
-        <>
+      <SkeletonCrossfade
+        crossfadeKey="analytics-panel"
+        loading={showSkeleton}
+        skeleton={<AnalyticsPanelSkeleton />}
+      >
+        {timedOut || (error && !analytics) ? (
+          <InlineErrorCard
+            className="mt-space-lg"
+            message={timedOut ? "Loading analytics took too long. Please retry." : "Detailed analytics are temporarily unavailable."}
+            onRetry={reload}
+          />
+        ) : analytics ? (
+          <>
           <div className="mt-space-lg grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              { label: "Active Days", value: String(analytics.totals.activeDays), icon: "calendar_today" },
+              { label: "Active Days", num: analytics.totals.activeDays, decimals: 0, icon: "calendar_today" },
               {
                 label: "Avg Runs / Day",
-                value: String(analytics.totals.averageRunsPerActiveDay),
+                num: analytics.totals.averageRunsPerActiveDay,
+                decimals: Number.isInteger(analytics.totals.averageRunsPerActiveDay) ? 0 : 1,
                 icon: "speed",
               },
               {
                 label: "Completed Labs",
-                value: `${analytics.totals.completedChallenges}`,
+                num: analytics.totals.completedChallenges,
+                decimals: 0,
                 icon: "verified",
               },
               {
                 label: "Practice Hours",
-                value: (analytics.totals.seconds / 3600).toFixed(1),
+                num: Number((analytics.totals.seconds / 3600).toFixed(1)),
+                decimals: 1,
                 icon: "schedule",
               },
             ].map((item) => (
@@ -349,7 +469,7 @@ export function AdvancedAnalyticsPanel({ data }: { data: PremiumDataState }) {
                   <Icon name={item.icon} className="text-[16px] text-secondary" />
                 </div>
                 <p className="mt-1.5 font-jakarta text-headline-sm font-bold text-on-surface">
-                  {item.value}
+                  <CountUp value={item.num} decimals={item.decimals} duration={1.1} />
                 </p>
               </div>
             ))}
@@ -364,14 +484,21 @@ export function AdvancedAnalyticsPanel({ data }: { data: PremiumDataState }) {
                 Peak: {Math.max(0, ...series.map((d) => d.count))} runs/day
               </span>
             </div>
-            <div className="flex h-28 items-end gap-[3px] sm:gap-1" role="img" aria-label="30-day activity bar chart">
-              {series.map((day) => {
+            <div ref={chartRef} className="flex h-28 items-end gap-[3px] sm:gap-1" role="img" aria-label="30-day activity bar chart">
+              {series.map((day, idx) => {
                 const heightPx = day.count === 0 ? 4 : Math.max(10, Math.round((day.count / maxCount) * 96));
                 return (
-                  <div
+                  <motion.div
                     key={day.date}
                     title={`${day.date}: ${day.count} run${day.count === 1 ? "" : "s"}`}
-                    className={`flex-1 rounded-t transition-all hover:opacity-80 ${
+                    initial={prefersReduced ? false : { scaleY: 0 }}
+                    animate={prefersReduced || chartInView ? { scaleY: 1 } : { scaleY: 0 }}
+                    transition={
+                      prefersReduced
+                        ? { duration: 0 }
+                        : { duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: Math.min(idx * 0.018, 0.45) }
+                    }
+                    className={`origin-bottom flex-1 rounded-t transition-opacity hover:opacity-80 ${
                       day.count === 0
                         ? "bg-surface-container-highest"
                         : "bg-gradient-to-t from-primary to-secondary"
@@ -392,9 +519,12 @@ export function AdvancedAnalyticsPanel({ data }: { data: PremiumDataState }) {
               Challenge Accuracy Breakdown
             </h3>
             {analytics.challengeAccuracy.length === 0 ? (
-              <p className="mt-2 rounded-xl bg-surface-container-low p-space-md text-body-sm text-on-surface-variant">
-                Run your first challenge tests to populate accuracy insights.
-              </p>
+              <EmptyStateCard
+                icon="analytics"
+                title="No accuracy data yet"
+                description="Run your first challenge tests in the workspace to populate accuracy insights."
+                className="mt-3"
+              />
             ) : (
               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {analytics.challengeAccuracy.slice(0, 9).map((row) => (
@@ -424,17 +554,24 @@ export function AdvancedAnalyticsPanel({ data }: { data: PremiumDataState }) {
             )}
           </div>
         </>
-      ) : (
-        <p className="mt-space-md text-body-sm text-on-surface-variant">
-          Detailed analytics are temporarily unavailable. Please try refreshing.
-        </p>
-      )}
+        ) : (
+          <InlineErrorCard
+            className="mt-space-md"
+            message="Detailed analytics are temporarily unavailable. Please try refreshing."
+            onRetry={reload}
+          />
+        )}
+      </SkeletonCrossfade>
     </section>
   );
 }
 
 export function PersonalizedRoadmapPanel({ data }: { data: PremiumDataState }) {
-  const { isPro, roadmap } = data;
+  const { isPro, roadmap, loading, error, reload } = data;
+  const { showSkeleton, timedOut } = useSkeletonGate({
+    loading: isPro && loading,
+    hasData: Boolean(roadmap),
+  });
   const { requestOpenTutor } = useAiTutorContext();
 
   const priorityTone = (priority: "high" | "medium" | "low") => {
@@ -481,70 +618,94 @@ export function PersonalizedRoadmapPanel({ data }: { data: PremiumDataState }) {
   }
 
   return (
-    <div className="rounded-2xl border border-secondary/30 bg-surface-container-lowest p-space-lg shadow-metallic">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Icon name="auto_awesome" className="text-[20px] text-secondary" />
-          <span className="font-jakarta text-title-md font-bold text-on-surface">
-            Your Personalized Focus
-          </span>
+    <SkeletonCrossfade
+      crossfadeKey="personalized-roadmap"
+      loading={showSkeleton}
+      skeleton={<PersonalizedRoadmapSkeleton />}
+    >
+      <div className="rounded-2xl border border-secondary/30 bg-surface-container-lowest p-space-lg shadow-metallic">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Icon name="auto_awesome" className="text-[20px] text-secondary" />
+            <span className="font-jakarta text-title-md font-bold text-on-surface">
+              Your Personalized Focus
+            </span>
+          </div>
+          <PremiumBadge label="Pro" />
         </div>
-        <PremiumBadge label="Pro" />
-      </div>
 
-      {roadmap ? (
-        <>
-          <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-on-surface-variant">
-            <span className="rounded-full bg-surface-container-low px-2.5 py-1 font-medium">
-              {roadmap.statsSummary.completedChallenges} completed
-            </span>
-            <span className="rounded-full bg-surface-container-low px-2.5 py-1 font-medium">
-              {roadmap.statsSummary.totalRuns} runs
-            </span>
-            <span className="rounded-full bg-surface-container-low px-2.5 py-1 font-medium">
-              {roadmap.statsSummary.practiceHours}h practice
-            </span>
-          </div>
-
-          <div className="mt-space-md space-y-2.5">
-            {roadmap.focusAreas.map((area) => (
-              <div
-                key={area.id}
-                className="rounded-xl border border-surface-container-high bg-surface-container-low/70 p-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-jakarta text-body-sm font-bold text-on-surface">{area.title}</p>
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 font-jakarta text-[9px] font-bold uppercase ${priorityTone(
-                      area.priority
-                    )}`}
-                  >
-                    {area.priority}
-                  </span>
-                </div>
-                <p className="mt-1 text-[12px] leading-relaxed text-on-surface-variant">
-                  {area.reason}
-                </p>
-                {area.id === "deepen-review" && (
-                  <button
-                    type="button"
-                    onClick={() => requestOpenTutor("review")}
-                    className="mt-2 inline-flex items-center gap-1 font-jakarta text-[11px] font-semibold text-secondary hover:underline"
-                  >
-                    Open AI Code Review
-                    <Icon name="arrow_forward" className="text-[13px]" />
-                  </button>
-                )}
+        {timedOut || (error && !roadmap) ? (
+          <InlineErrorCard
+            className="mt-3"
+            message={timedOut ? "Recommendations took too long to load." : "Could not load recommendations right now."}
+            onRetry={reload}
+          />
+        ) : roadmap ? (
+          roadmap.focusAreas.length === 0 ? (
+            <EmptyStateCard
+              icon="route"
+              title="All caught up"
+              description="Complete a few more workspace runs to generate tailored focus recommendations."
+              className="mt-3"
+            />
+          ) : (
+            <>
+              <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-on-surface-variant">
+                <span className="rounded-full bg-surface-container-low px-2.5 py-1 font-medium">
+                  {roadmap.statsSummary.completedChallenges} completed
+                </span>
+                <span className="rounded-full bg-surface-container-low px-2.5 py-1 font-medium">
+                  {roadmap.statsSummary.totalRuns} runs
+                </span>
+                <span className="rounded-full bg-surface-container-low px-2.5 py-1 font-medium">
+                  {roadmap.statsSummary.practiceHours}h practice
+                </span>
               </div>
-            ))}
-          </div>
-        </>
-      ) : (
-        <p className="mt-3 text-body-sm text-on-surface-variant">
-          Generating personalized recommendations…
-        </p>
-      )}
-    </div>
+
+              <div className="mt-space-md space-y-2.5">
+                {roadmap.focusAreas.map((area) => (
+                  <div
+                    key={area.id}
+                    className="rounded-xl border border-surface-container-high bg-surface-container-low/70 p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-jakarta text-body-sm font-bold text-on-surface">{area.title}</p>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 font-jakarta text-[9px] font-bold uppercase ${priorityTone(
+                          area.priority
+                        )}`}
+                      >
+                        {area.priority}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[12px] leading-relaxed text-on-surface-variant">
+                      {area.reason}
+                    </p>
+                    {area.id === "deepen-review" && (
+                      <button
+                        type="button"
+                        onClick={() => requestOpenTutor("review")}
+                        className="mt-2 inline-flex items-center gap-1 font-jakarta text-[11px] font-semibold text-secondary hover:underline"
+                      >
+                        Open AI Code Review
+                        <Icon name="arrow_forward" className="text-[13px]" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )
+        ) : (
+          <EmptyStateCard
+            icon="auto_awesome"
+            title="Generating recommendations"
+            description="Your focus plan will appear shortly."
+            className="mt-3"
+          />
+        )}
+      </div>
+    </SkeletonCrossfade>
   );
 }
 
@@ -813,7 +974,7 @@ export function PremiumProjectsSection({ data }: { data: PremiumDataState }) {
                         {completedCount}/{project.steps.length}
                       </span>
                     </div>
-                    <ProgressBar value={pct} tone="gradient" height="h-1.5" />
+                    <AnimatedProgressBar value={pct} tone="gradient" height="h-1.5" shimmer={pct > 0 && pct < 100} />
 
                     <button
                       type="button"

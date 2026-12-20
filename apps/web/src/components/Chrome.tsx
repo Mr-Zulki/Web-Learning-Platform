@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "../lib/store";
 import { useSoundPreference } from "../lib/sound";
@@ -308,6 +308,10 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
 }
 
 export function SiteFooter() {
+  const prefersReduced = useReducedMotion();
+  const logoRef = useRef<HTMLDivElement | null>(null);
+  const logoInView = useInView(logoRef, { once: false, amount: "some" });
+
   return (
     <footer className="w-full overflow-x-clip bg-surface-container-lowest shadow-[0_-2px_16px_rgba(61,82,160,0.04)]">
       <RevealGroup
@@ -317,7 +321,13 @@ export function SiteFooter() {
         className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-space-lg px-margin py-space-xl md:flex-row md:px-margin-desktop"
       >
         <Reveal direction="up" className="flex flex-wrap items-center justify-center gap-space-sm">
-          <Logo size="sm" />
+          <div
+            ref={logoRef}
+            data-in-view={!prefersReduced && logoInView ? "true" : "false"}
+            className="cc-footer-glow rounded-lg"
+          >
+            <Logo size="sm" />
+          </div>
           <span className="text-body-sm text-outline">© 2026 CodeCraft. Professional Interactive Learning.</span>
         </Reveal>
         <Reveal direction="up">

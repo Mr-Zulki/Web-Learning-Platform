@@ -368,8 +368,17 @@ export function Landing() {
   const confettiTimerRef = useRef<number | null>(null);
 
   // IDE scroll-driven rise from rotateX(14deg) -> 0deg (perspective 1200px)
+  const heroBadgeRef = useRef<HTMLDivElement | null>(null);
+  const heroBadgeInView = useInView(heroBadgeRef, { once: false, amount: "some" });
+  const statsRowRef = useRef<HTMLDivElement | null>(null);
+  const statsRowInView = useInView(statsRowRef, { once: false, amount: "some" });
+  const curriculumRef = useRef<HTMLElement | null>(null);
+  const curriculumInView = useInView(curriculumRef, { once: false, amount: "some" });
+  const fastStartRef = useRef<HTMLDivElement | null>(null);
+  const fastStartInView = useInView(fastStartRef, { once: false, amount: "some" });
   const ideScrollRef = useRef<HTMLDivElement | null>(null);
   const ideInView = useInView(ideScrollRef, { once: true, amount: "some" });
+  const ideLoopInView = useInView(ideScrollRef, { once: false, amount: "some" });
   const { scrollYProgress: ideScrollProgress } = useScroll({
     target: ideScrollRef,
     offset: ["start 96%", "center 56%"],
@@ -514,12 +523,16 @@ export function Landing() {
     <div className="w-full overflow-x-clip bg-surface">
       {/* HERO */}
       <section className="relative w-full overflow-hidden bg-gradient-to-b from-surface via-surface-container-low to-surface pb-24 pt-12 md:pb-32 md:pt-16">
-        <AmbientBackground />
+        <AmbientBackground preset="heroFloat" driftDuration={8} />
 
         <div className="relative mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
           <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-            <Reveal direction="down" trigger="mount" delay={0}>
-              <div className="cc-badge-border mb-space-lg inline-flex shadow-sm transition-transform duration-200 hover:scale-105">
+            <Reveal direction="up" trigger="mount" delay={0}>
+              <div
+                ref={heroBadgeRef}
+                data-in-view={!prefersReduced && heroBadgeInView ? "true" : "false"}
+                className="cc-badge-border mb-space-lg inline-flex shadow-sm transition-transform duration-200 hover:scale-105"
+              >
                 <div className="relative z-10 inline-flex items-center gap-space-xs rounded-full bg-surface-container-high px-space-md py-1.5">
                   <span className="text-body-sm">⚡</span>
                   <span className="font-jakarta text-label-pill font-bold uppercase tracking-wider text-primary">
@@ -585,40 +598,42 @@ export function Landing() {
               </Magnetic>
             </motion.div>
 
-            <RevealGroup
-              trigger="mount"
-              staggerChildren={0.12}
-              delayChildren={0.28}
-              className="mt-space-xl flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-body-md text-on-surface-variant"
-            >
-              {STATS.map((stat, index) => (
-                <Reveal key={stat.label} direction="up" className="flex items-center gap-2">
-                  {index > 0 && (
-                    <motion.span
-                      className="mr-6 hidden h-1.5 w-1.5 rounded-full bg-outline-variant sm:inline-block"
-                      animate={
-                        allStatsDone && !prefersReduced
-                          ? { scale: [1, 1.45, 1], opacity: [0.65, 1, 0.65] }
-                          : undefined
-                      }
-                      transition={{ duration: 2.2, repeat: Infinity, delay: index * 0.35, ease: "easeInOut" }}
-                    />
-                  )}
-                  <Icon name={stat.icon} filled className="text-[20px] text-secondary" />
-                  <span className="ml-1 font-jakarta text-headline-sm font-bold text-on-surface">
-                    <CountUp
-                      value={stat.value}
-                      decimals={stat.decimals}
-                      suffix={stat.suffix}
-                      formatCommas={stat.formatCommas}
-                      duration={1.3 + index * 0.15}
-                      onComplete={handleStatComplete}
-                    />
-                  </span>
-                  <span className="text-body-sm text-outline">{stat.label}</span>
-                </Reveal>
-              ))}
-            </RevealGroup>
+            <div ref={statsRowRef} className="mt-space-xl w-full">
+              <RevealGroup
+                trigger="mount"
+                staggerChildren={0.1}
+                delayChildren={0.28}
+                className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-body-md text-on-surface-variant"
+              >
+                {STATS.map((stat, index) => (
+                  <Reveal key={stat.label} direction="up" className="flex items-center gap-2">
+                    {index > 0 && (
+                      <motion.span
+                        className="mr-6 hidden h-1.5 w-1.5 rounded-full bg-outline-variant sm:inline-block"
+                        animate={
+                          allStatsDone && statsRowInView && !prefersReduced
+                            ? { scale: [1, 1.3, 1], opacity: [0.65, 1, 0.65] }
+                            : undefined
+                        }
+                        transition={{ duration: 2, repeat: Infinity, delay: index * 0.3, ease: "easeInOut" }}
+                      />
+                    )}
+                    <Icon name={stat.icon} filled className="text-[20px] text-secondary" />
+                    <span className="ml-1 font-jakarta text-headline-sm font-bold text-on-surface">
+                      <CountUp
+                        value={stat.value}
+                        decimals={stat.decimals}
+                        suffix={stat.suffix}
+                        formatCommas={stat.formatCommas}
+                        duration={1.3 + index * 0.15}
+                        onComplete={handleStatComplete}
+                      />
+                    </span>
+                    <span className="text-body-sm text-outline">{stat.label}</span>
+                  </Reveal>
+                ))}
+              </RevealGroup>
+            </div>
           </div>
 
           {/* IDE TEASER */}
@@ -637,7 +652,17 @@ export function Landing() {
               }
             >
               <TiltCard maxTilt={6} perspective={1200}>
-                <div className="relative w-full overflow-hidden rounded-2xl shadow-editor transition-shadow duration-300 hover:shadow-[0_28px_72px_-12px_rgba(19,23,34,0.42)]">
+                <div className="relative rounded-2xl">
+                  {/* Breathing IDE border glow (opacity 0.4 -> 0.7, 4s loop, pauses off-screen) */}
+                  {!prefersReduced && (
+                    <motion.div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-[1.5px] rounded-[calc(1rem+1.5px)] bg-gradient-to-r from-secondary-container via-primary-container to-secondary"
+                      animate={ideLoopInView ? { opacity: [0.4, 0.7, 0.4] } : { opacity: 0.4 }}
+                      transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                    />
+                  )}
+                  <div className="relative w-full overflow-hidden rounded-2xl shadow-editor transition-shadow duration-300 hover:shadow-[0_28px_72px_-12px_rgba(19,23,34,0.42)]">
                   <div className="flex w-full items-center justify-between bg-editor-base px-space-md py-3 shadow-sm">
                     <div className="flex items-center gap-space-sm">
                       <div className="flex items-center gap-1.5">
@@ -793,7 +818,7 @@ export function Landing() {
                         <div className="flex items-center justify-between pb-3 text-outline">
                           <div className="flex items-center gap-1.5">
                             <span className="relative flex h-2.5 w-2.5 items-center justify-center">
-                              {!prefersReduced && (
+                              {!prefersReduced && ideLoopInView && (
                                 <span
                                   aria-hidden="true"
                                   className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"
@@ -912,6 +937,7 @@ export function Landing() {
                     </div>
                   </div>
                 </div>
+                </div>
               </TiltCard>
             </motion.div>
           </div>
@@ -943,26 +969,20 @@ export function Landing() {
           </div>
 
           <RevealGroup
-            staggerChildren={0.12}
+            staggerChildren={0.1}
             delayChildren={0.05}
             viewport={{ once: true, amount: 0.12, margin: "0px 0px -80px 0px" }}
             className="mt-space-xl grid grid-cols-1 gap-space-lg md:grid-cols-3"
           >
-            {FEATURES.map((feature, index) => (
+            {FEATURES.map((feature) => (
               <Reveal key={feature.title} direction="up" scale={0.96} className="h-full">
                 <Spotlight className="h-full">
                   <div className="group relative flex h-full flex-col justify-between rounded-2xl bg-surface-container-lowest p-space-xl shadow-md transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_24px_48px_-14px_rgba(61,82,160,0.22)]">
                     <div className="flex flex-col">
                       <motion.div
                         className={`mb-space-lg flex h-14 w-14 items-center justify-center rounded-xl shadow-sm ${feature.tint}`}
-                        animate={prefersReduced ? undefined : { y: [0, -5, 0] }}
-                        transition={{
-                          duration: 3.4 + index * 0.4,
-                          repeat: Infinity,
-                          ease: "easeInOut",
-                          delay: index * 0.3,
-                        }}
                         whileHover={prefersReduced ? undefined : { rotate: [0, -10, 6, 0], scale: 1.08 }}
+                        transition={{ duration: 0.4 }}
                       >
                         <Icon name={feature.icon} filled className="text-[28px]" />
                       </motion.div>
@@ -989,7 +1009,7 @@ export function Landing() {
       </section>
 
       {/* CURRICULUM */}
-      <section id="curriculum" className="w-full overflow-x-clip bg-surface py-20">
+      <section ref={curriculumRef} id="curriculum" className="w-full overflow-x-clip bg-surface py-20">
         <div className="mx-auto w-full max-w-7xl px-margin md:px-margin-desktop">
           <div className="mb-space-xl flex flex-col justify-between gap-space-md md:flex-row md:items-end">
             <div>
@@ -1038,7 +1058,8 @@ export function Landing() {
                       <div>
                         <div className="mb-space-md flex items-center justify-between">
                           <span
-                            className={`rounded-md px-2.5 py-1 font-label-code-sm text-label-code-sm font-semibold ${
+                            data-in-view={!prefersReduced && curriculumInView ? "true" : "false"}
+                            className={`cc-lesson-shimmer rounded-md px-2.5 py-1 font-label-code-sm text-label-code-sm font-semibold ${
                               index % 3 === 0
                                 ? "bg-primary-fixed text-primary"
                                 : index % 3 === 1
@@ -1088,7 +1109,11 @@ export function Landing() {
             })}
 
             <Reveal direction="scale" className="h-full">
-              <div className="cc-conic-border h-full rounded-2xl shadow-lg transition-transform duration-200 hover:-translate-y-1">
+              <div
+                ref={fastStartRef}
+                data-in-view={!prefersReduced && fastStartInView ? "true" : "false"}
+                className="cc-conic-border h-full rounded-2xl shadow-lg transition-transform duration-200 hover:-translate-y-1"
+              >
                 <div className="relative z-10 flex h-full flex-col justify-between rounded-[calc(1rem-2px)] bg-gradient-to-br from-primary via-primary-container to-secondary p-space-xl text-on-primary">
                   <div>
                     <span className="rounded-full bg-white/20 px-2.5 py-1 font-jakarta text-label-pill uppercase tracking-wider text-white">
@@ -1104,6 +1129,7 @@ export function Landing() {
                   </div>
                   <Link
                     to={startPath}
+                    data-in-view={!prefersReduced && fastStartInView ? "true" : "false"}
                     className="cc-pulse-ring mt-space-xl flex w-full items-center justify-center gap-space-xs rounded-xl bg-white px-space-md py-3.5 font-jakarta text-title-md font-semibold text-primary shadow-md transition-all duration-150 hover:-translate-y-0.5 hover:bg-surface-bright active:scale-[0.98]"
                   >
                     <span>Launch Interactive Sandbox</span>

@@ -15,3 +15,7 @@ export type { ScrollProgressProps } from "./ScrollProgress";
 export { AmbientBackground } from "./AmbientBackground";
 export type { AmbientBackgroundProps } from "./AmbientBackground";
 export { useIsDesktopPointer, useIsMobile } from "./useIsDesktopPointer";
+export { AnimatedProgressBar } from "./AnimatedProgressBar";
+export type { AnimatedProgressBarProps } from "./AnimatedProgressBar";
+export { PulseDot } from "./PulseDot";
+export type { PulseDotProps } from "./PulseDot";
