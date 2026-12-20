@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+<<<<<<< HEAD
 import { motion, useInView, useReducedMotion } from "framer-motion";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "../lib/store";
 import { useSoundPreference } from "../lib/sound";
 import { Reveal, RevealGroup, ScrollProgress } from "./motion";
+=======
+import { motion, useReducedMotion } from "framer-motion";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useStore } from "../lib/store";
+import { useSoundPreference } from "../lib/sound";
+import { Reveal } from "./Reveal";
+import { ScrollProgress } from "./motion";
+>>>>>>> 374e5cf (feat: premium motion system for landing page)
 import { Avatar, Icon, Logo, Pill } from "./ui";
 
 const NAV = [
@@ -328,6 +337,7 @@ export function SiteFooter() {
           >
             <Logo size="sm" />
           </div>
+<<<<<<< HEAD
           <span className="text-body-sm text-outline">© 2026 CodeCraft. Professional Interactive Learning.</span>
         </Reveal>
         <Reveal direction="up">
@@ -335,6 +345,9 @@ export function SiteFooter() {
             className="flex flex-wrap items-center justify-center gap-space-lg text-body-sm text-on-surface-variant"
             aria-label="Footer"
           >
+=======
+          <nav className="flex flex-wrap items-center justify-center gap-space-lg text-body-sm text-on-surface-variant" aria-label="Footer">
+>>>>>>> 374e5cf (feat: premium motion system for landing page)
             <Link className="cc-footer-link transition-colors hover:text-on-surface" to="/roadmap">
               Curriculum
             </Link>

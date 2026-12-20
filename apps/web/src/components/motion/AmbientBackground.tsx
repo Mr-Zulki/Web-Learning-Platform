@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
+<<<<<<< HEAD
 import { motion, useInView, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
+=======
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
+>>>>>>> 374e5cf (feat: premium motion system for landing page)
 import { useIsDesktopPointer, useIsMobile } from "./useIsDesktopPointer";
 
 export interface AmbientBackgroundProps {
   /** Render the desktop-only custom glow cursor follower. */
   showCursor?: boolean;
+<<<<<<< HEAD
   /** Base orb drift cycle duration in seconds (default 18). */
   driftDuration?: number;
   /** Hero preset uses gentle vertical float (y 0 -> -12px, 8s ease-in-out). */
   preset?: "drift" | "heroFloat";
+=======
+>>>>>>> 374e5cf (feat: premium motion system for landing page)
 }
 
 /**
@@ -18,6 +25,7 @@ export interface AmbientBackgroundProps {
  * - Mouse-based parallax on desktop fine pointers only.
  * - Subtle dotted grid that brightens near the cursor on desktop.
  * - Optional custom glow cursor on desktop fine pointers (hidden on touch/mobile).
+<<<<<<< HEAD
  * Pauses off-screen and stays static when prefers-reduced-motion is enabled.
  */
 export function AmbientBackground({
@@ -25,13 +33,21 @@ export function AmbientBackground({
   driftDuration = 18,
   preset = "drift",
 }: AmbientBackgroundProps) {
+=======
+ * Static and calm when prefers-reduced-motion is enabled.
+ */
+export function AmbientBackground({ showCursor = true }: AmbientBackgroundProps) {
+>>>>>>> 374e5cf (feat: premium motion system for landing page)
   const prefersReduced = useReducedMotion();
   const isDesktop = useIsDesktopPointer();
   const isMobile = useIsMobile();
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+<<<<<<< HEAD
   const inView = useInView(containerRef, { once: false, amount: "some" });
   const shouldDrift = !prefersReduced && inView;
+=======
+>>>>>>> 374e5cf (feat: premium motion system for landing page)
   const gridRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const [cursorVisible, setCursorVisible] = useState(false);
@@ -157,6 +173,7 @@ export function AmbientBackground({
                 : "h-[480px] w-[720px] rounded-full bg-indigo-400/25 blur-[110px]"
             }
             animate={
+<<<<<<< HEAD
               shouldDrift
                 ? preset === "heroFloat"
                   ? { y: [0, -12, 0] }
@@ -168,6 +185,13 @@ export function AmbientBackground({
               repeat: Infinity,
               ease: "easeInOut",
             }}
+=======
+              prefersReduced
+                ? undefined
+                : { x: [0, 28, -18, 0], y: [0, -18, 16, 0], scale: [1, 1.05, 0.97, 1] }
+            }
+            transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
+>>>>>>> 374e5cf (feat: premium motion system for landing page)
           />
         </motion.div>
 
@@ -183,6 +207,7 @@ export function AmbientBackground({
                 : "h-[360px] w-[460px] rounded-full bg-violet-400/25 blur-[100px]"
             }
             animate={
+<<<<<<< HEAD
               shouldDrift
                 ? preset === "heroFloat"
                   ? { y: [0, -12, 0] }
@@ -195,6 +220,13 @@ export function AmbientBackground({
               ease: "easeInOut",
               delay: preset === "heroFloat" ? 1.2 : 0,
             }}
+=======
+              prefersReduced
+                ? undefined
+                : { x: [0, -24, 16, 0], y: [0, 22, -16, 0], scale: [1, 0.95, 1.06, 1] }
+            }
+            transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
+>>>>>>> 374e5cf (feat: premium motion system for landing page)
           />
         </motion.div>
 
@@ -207,6 +239,7 @@ export function AmbientBackground({
             <motion.div
               className="h-[340px] w-[400px] rounded-full bg-indigo-300/25 blur-[96px]"
               animate={
+<<<<<<< HEAD
                 shouldDrift
                   ? preset === "heroFloat"
                     ? { y: [0, -12, 0] }
@@ -219,6 +252,13 @@ export function AmbientBackground({
                 ease: "easeInOut",
                 delay: preset === "heroFloat" ? 2.4 : 0,
               }}
+=======
+                prefersReduced
+                  ? undefined
+                  : { x: [0, 20, -14, 0], y: [0, -14, 22, 0] }
+              }
+              transition={{ duration: 25, repeat: Infinity, ease: "easeInOut" }}
+>>>>>>> 374e5cf (feat: premium motion system for landing page)
             />
           </motion.div>
         )}

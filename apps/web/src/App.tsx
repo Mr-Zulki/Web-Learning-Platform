@@ -1,6 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+<<<<<<< HEAD
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+=======
+import { MotionConfig } from "framer-motion";
+>>>>>>> 374e5cf (feat: premium motion system for landing page)
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { StoreProvider, useStore } from "./lib/store";
 import { AiTutorContextProvider } from "./lib/ai-context";
@@ -199,6 +203,7 @@ export default function App() {
   // lives inside components/motion/Reveal.tsx via useReducedMotion() so OS reduced-motion
   // users still get a crisp 0.2s opacity fade with zero movement instead of instant skips.
   return (
+<<<<<<< HEAD
     <ErrorBoundary>
       <StoreProvider>
         <AiTutorContextProvider>
@@ -208,6 +213,16 @@ export default function App() {
             <AuthNoticeToast />
             <InitialPageLoaderOverlay />
             <Suspense fallback={<PageLoader />}>
+=======
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        <StoreProvider>
+          <AiTutorContextProvider>
+            <BrowserRouter>
+              <ScrollToTop />
+              <AuthCallbackNavigator />
+              <AuthNoticeToast />
+>>>>>>> 374e5cf (feat: premium motion system for landing page)
               <Routes>
                 <Route path="/" element={<LandingRoute />} />
                 <Route path="/auth" element={<AuthPage />} />
@@ -251,11 +266,20 @@ export default function App() {
                 <Route path="/500" element={<ErrorPage status={500} />} />
                 <Route path="*" element={<ErrorPage status={404} />} />
               </Routes>
+<<<<<<< HEAD
             </Suspense>
             <FloatingAiTutorHost />
           </BrowserRouter>
         </AiTutorContextProvider>
       </StoreProvider>
     </ErrorBoundary>
+=======
+              <FloatingAiTutorHost />
+            </BrowserRouter>
+          </AiTutorContextProvider>
+        </StoreProvider>
+      </ErrorBoundary>
+    </MotionConfig>
+>>>>>>> 374e5cf (feat: premium motion system for landing page)
   );
 }
