@@ -322,6 +322,224 @@
   .cc-typing-dot {
     animation: cc-typing-dot 1.2s ease-in-out infinite;
   }
+
+  /* Animated gradient sweep for hero headline accent */
+  .cc-gradient-sweep {
+    background-size: 220% 220%;
+    animation: cc-gradient-sweep 6s ease-in-out infinite;
+  }
+
+  /* Hero button animated gradient shift on hover */
+  .cc-btn-shift {
+    background-size: 200% 200%;
+    background-position: 0% 50%;
+    transition:
+      background-position 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms ease,
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .cc-btn-shift:hover:not(:disabled) {
+    background-position: 100% 50%;
+  }
+
+  /* Top badge rotating border shimmer */
+  .cc-badge-border {
+    position: relative;
+    overflow: hidden;
+    padding: 1.5px;
+    border-radius: 9999px;
+  }
+
+  .cc-badge-border::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 240%;
+    aspect-ratio: 1;
+    background: conic-gradient(
+      from 0deg,
+      rgba(99, 102, 241, 0.1) 0deg,
+      rgba(99, 102, 241, 0.1) 240deg,
+      rgba(99, 102, 241, 0.55) 300deg,
+      rgba(139, 92, 246, 0.72) 330deg,
+      rgba(99, 102, 241, 0.1) 360deg
+    );
+    transform: translate(-50%, -50%) rotate(0deg);
+    animation: cc-conic-spin 5.5s linear infinite;
+  }
+
+  /* Fast-start card rotating conic gradient border */
+  .cc-conic-border {
+    position: relative;
+    overflow: hidden;
+    padding: 2px;
+  }
+
+  .cc-conic-border::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 220%;
+    aspect-ratio: 1;
+    background: conic-gradient(
+      from 0deg,
+      rgba(255, 255, 255, 0.15) 0deg,
+      rgba(136, 169, 255, 0.95) 90deg,
+      rgba(167, 139, 250, 0.95) 180deg,
+      rgba(255, 255, 255, 0.85) 240deg,
+      rgba(255, 255, 255, 0.15) 360deg
+    );
+    transform: translate(-50%, -50%) rotate(0deg);
+    animation: cc-conic-spin 7.5s linear infinite;
+  }
+
+  /* Shimmering lesson tag on card hover */
+  .cc-tag-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cc-tag-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 60%;
+    background: linear-gradient(
+      110deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.72) 50%,
+      transparent 100%
+    );
+    transform: translateX(-180%) skewX(-18deg);
+    pointer-events: none;
+  }
+
+  .group:hover .cc-tag-shimmer::after {
+    animation: cc-shine-sweep 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Launch Lab glow underline drawing in on hover */
+  .cc-glow-underline {
+    position: relative;
+  }
+
+  .cc-glow-underline::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -2px;
+    height: 2px;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #3d52a0, #7091e6, #8b5cf6);
+    box-shadow: 0 0 8px rgba(112, 145, 230, 0.65);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .group:hover .cc-glow-underline::after {
+    transform: scaleX(1);
+  }
+
+  /* Footer link left-to-right underline */
+  .cc-footer-link {
+    position: relative;
+  }
+
+  .cc-footer-link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -3px;
+    height: 1.5px;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #233a87, #7091e6);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .cc-footer-link:hover::after,
+  .cc-footer-link:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  /* Email CTA input animated glowing border on focus */
+  .cc-input-glow {
+    position: relative;
+    border-radius: 0.75rem;
+  }
+
+  .cc-input-glow::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: calc(0.75rem + 2px);
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.9), rgba(136, 169, 255, 0.95), rgba(196, 181, 253, 0.95), rgba(255, 255, 255, 0.9));
+    background-size: 240% 240%;
+    opacity: 0;
+    transition: opacity 220ms ease;
+    pointer-events: none;
+  }
+
+  .cc-input-glow:focus-within::before {
+    opacity: 1;
+    animation: cc-gradient-sweep 3.2s ease-in-out infinite;
+  }
+
+  /* Pulsing ring around Fast Start CTA button */
+  .cc-pulse-ring {
+    position: relative;
+  }
+
+  .cc-pulse-ring::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: calc(0.75rem + 3px);
+    border: 2px solid rgba(255, 255, 255, 0.55);
+    pointer-events: none;
+    animation: cc-soft-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+}
+
+@keyframes cc-gradient-sweep {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes cc-conic-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes cc-soft-ring {
+  0% {
+    transform: scale(0.98);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(1.045, 1.16);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.045, 1.16);
+    opacity: 0;
+  }
 }
 
 @keyframes cc-buddy-float {
@@ -517,6 +735,19 @@
   }
 
   .cc-confetti {
+    display: none !important;
+  }
+
+  .cc-gradient-sweep,
+  .cc-badge-border::before,
+  .cc-conic-border::before,
+  .cc-pulse-ring::before,
+  .cc-input-glow:focus-within::before,
+  .group:hover .cc-tag-shimmer::after {
+    animation: none !important;
+  }
+
+  .cc-pulse-ring::before {
     display: none !important;
   }
 

@@ -129,11 +129,26 @@ export default {
           "0%": { backgroundPosition: "-400px 0" },
           "100%": { backgroundPosition: "400px 0" },
         },
+        "gradient-sweep": {
+          "0%, 100%": { backgroundPosition: "0% 50%" },
+          "50%": { backgroundPosition: "100% 50%" },
+        },
+        "conic-spin": {
+          from: { transform: "translate(-50%, -50%) rotate(0deg)" },
+          to: { transform: "translate(-50%, -50%) rotate(360deg)" },
+        },
+        "caret-blink": {
+          "0%, 49%": { opacity: "1" },
+          "50%, 100%": { opacity: "0" },
+        },
       },
       animation: {
         "fade-up": "fade-up 0.45s ease-out both",
         "pulse-ring": "pulse-ring 1.6s cubic-bezier(0.2,0.6,0.4,1) infinite",
         shimmer: "shimmer 1.6s linear infinite",
+        "gradient-sweep": "gradient-sweep 6s ease-in-out infinite",
+        "conic-spin": "conic-spin 7s linear infinite",
+        "caret-blink": "caret-blink 1s steps(1, end) infinite",
       },
     },
   },

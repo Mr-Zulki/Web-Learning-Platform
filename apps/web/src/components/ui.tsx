@@ -107,11 +107,13 @@ export function Logo({ size = "md" }: { size?: "sm" | "md" }) {
   return (
     <Link to="/" className="group flex items-center gap-space-sm" aria-label="CodeCraft home">
       <span
-        className={`${box} flex items-center justify-center bg-primary text-white shadow-sm transition-transform duration-200 group-hover:scale-105`}
+        className={`${box} relative flex items-center justify-center bg-primary text-white shadow-sm transition-all duration-300 group-hover:scale-105 group-hover:shadow-[0_0_20px_rgba(99,102,241,0.55)]`}
       >
         <Icon name="terminal" className={glyph} />
       </span>
-      <span className="font-jakarta text-title-md font-bold tracking-tight text-primary">CodeCraft</span>
+      <span className="font-jakarta text-title-md font-bold tracking-tight text-primary transition-all duration-300 group-hover:drop-shadow-[0_0_10px_rgba(99,102,241,0.4)]">
+        CodeCraft
+      </span>
     </Link>
   );
 }

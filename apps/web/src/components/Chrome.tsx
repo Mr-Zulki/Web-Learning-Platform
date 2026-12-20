@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "../lib/store";
 import { useSoundPreference } from "../lib/sound";
-import { ScrollProgressBar, Reveal } from "./Reveal";
+import { Reveal } from "./Reveal";
+import { ScrollProgress } from "./motion";
 import { Avatar, Icon, Logo, Pill } from "./ui";
 
 const NAV = [
@@ -20,12 +22,51 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [headerHidden, setHeaderHidden] = useState(false);
+  const prefersReduced = useReducedMotion();
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const lastScrollYRef = useRef(0);
 
   useEffect(() => {
     setMenuOpen(false);
     setMobileNavOpen(false);
+    setHeaderHidden(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (variant !== "default") return;
+    let rafId = 0;
+
+    const updateScroll = () => {
+      rafId = 0;
+      const currentY = Math.max(0, window.scrollY);
+      setScrolled(currentY > 40);
+
+      if (prefersReduced || menuOpen || mobileNavOpen || currentY < 80) {
+        setHeaderHidden(false);
+      } else {
+        const delta = currentY - lastScrollYRef.current;
+        if (delta > 8) {
+          setHeaderHidden(true);
+        } else if (delta < -6) {
+          setHeaderHidden(false);
+        }
+      }
+      lastScrollYRef.current = currentY;
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateScroll);
+    };
+
+    updateScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [variant, prefersReduced, menuOpen, mobileNavOpen]);
 
   useEffect(() => {
     if (!menuOpen && !mobileNavOpen) return;
@@ -49,8 +90,23 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
   }, [menuOpen]);
 
   return (
-    <header className="sticky top-0 z-50 bg-surface/85 shadow-[0_4px_20px_-2px_rgba(61,82,160,0.08)] backdrop-blur-xl">
-      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-space-md px-margin md:px-margin-desktop">
+    <>
+      {variant === "default" && <ScrollProgress />}
+      <motion.header
+        initial={false}
+        animate={{ y: variant === "default" && headerHidden && !prefersReduced ? "-100%" : "0%" }}
+        transition={prefersReduced ? { duration: 0 } : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        className={`sticky top-0 z-50 transition-colors duration-300 ${
+          scrolled && variant === "default"
+            ? "bg-surface/75 shadow-[0_8px_28px_-4px_rgba(61,82,160,0.12)] backdrop-blur-2xl border-b border-outline-variant/25"
+            : "bg-surface/85 shadow-[0_4px_20px_-2px_rgba(61,82,160,0.08)] backdrop-blur-xl"
+        }`}
+      >
+        <div
+          className={`mx-auto flex w-full max-w-7xl items-center justify-between gap-space-md px-margin transition-[height] duration-300 md:px-margin-desktop ${
+            scrolled && variant === "default" ? "h-14" : "h-16"
+          }`}
+        >
         <div className="flex items-center gap-space-sm">
           <Logo />
           {variant === "compact" && (
@@ -247,8 +303,8 @@ export function SiteHeader({ variant = "default" }: { variant?: "default" | "com
           </div>
         </nav>
       )}
-      {variant === "default" && <ScrollProgressBar />}
-    </header>
+      </motion.header>
+    </>
   );
 }
 
@@ -262,16 +318,16 @@ export function SiteFooter() {
             <span className="text-body-sm text-outline">© 2026 CodeCraft. Professional Interactive Learning.</span>
           </div>
           <nav className="flex flex-wrap items-center justify-center gap-space-lg text-body-sm text-on-surface-variant" aria-label="Footer">
-            <Link className="transition-colors hover:text-on-surface" to="/roadmap">
+            <Link className="cc-footer-link transition-colors hover:text-on-surface" to="/roadmap">
               Curriculum
             </Link>
-            <Link className="transition-colors hover:text-on-surface" to="/pricing">
+            <Link className="cc-footer-link transition-colors hover:text-on-surface" to="/pricing">
               Plans
             </Link>
-            <Link className="transition-colors hover:text-on-surface" to="/dashboard">
+            <Link className="cc-footer-link transition-colors hover:text-on-surface" to="/dashboard">
               Dashboard
             </Link>
-            <Link className="transition-colors hover:text-on-surface" to="/auth">
+            <Link className="cc-footer-link transition-colors hover:text-on-surface" to="/auth">
               Account
             </Link>
           </nav>
